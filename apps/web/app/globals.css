@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0c1210;
+  --fg: #e8f0eb;
+  --accent: #3d9b6e;
+  --muted: #8fa396;
+  --border: #243028;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(61, 155, 110, 0.18), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(36, 80, 60, 0.25), transparent 50%),
+    var(--bg);
+  color: var(--fg);
+}
