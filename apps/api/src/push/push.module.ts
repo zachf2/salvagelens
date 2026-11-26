@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
 
-/** Phase 1 stub — Web Push (VAPID) wired in Phase 3. No Discord/Twilio. */
-@Module({})
+import { PushController } from './push.controller';
+import { PushService } from './push.service';
+
+@Module({
+  controllers: [PushController],
+  providers: [PushService],
+  exports: [PushService],
+})
 export class PushModule {}

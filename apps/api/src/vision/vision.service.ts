@@ -1,0 +1,206 @@
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import {
+  DeviceScanSchema,
+  applyHazardGate,
+  overrideHazardFromText,
+  type DeviceScan,
+  type VisionScanRequest,
+  type VisionScanResponse,
+} from '@salvagelens/shared';
+import { generateObject } from 'ai';
+import { z } from 'zod';
+
+import type { AuthUser } from '../auth/auth-user';
+import type { Env } from '../config/env.schema';
+import { EmbeddingsService } from '../embeddings/embeddings.service';
+import { IfixitService } from '../ifixit/ifixit.service';
+import { MatchingService } from '../matching/matching.service';
+import { SupabaseService } from '../supabase/supabase.service';
+
+const InsertedDeviceSchema = z.object({
+  id: z.string().uuid(),
+});
+
+@Injectable()
+export class VisionService {
+  private readonly logger = new Logger(VisionService.name);
+
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    private readonly supabase: SupabaseService,
+    private readonly ifixit: IfixitService,
+    private readonly embeddings: EmbeddingsService,
+    private readonly matching: MatchingService,
+  ) {}
+
+  async scan(
+    user: AuthUser,
+    request: VisionScanRequest,
+  ): Promise<VisionScanResponse> {
+    const raw = await this.runGeminiVision(request);
+    const withOverride = this.applyHazardPipeline(raw);
+
+    const guideQuery = `${withOverride.brand} ${withOverride.model}`.trim();
+    const ifixitUrl = await this.ifixit.findGuideUrl(guideQuery);
+    const gated: DeviceScan = {
+      ...withOverride,
+      ifixit_guide_url: ifixitUrl,
+    };
+
+    const deviceId = await this.persistScan(user.id, gated, request);
+
+    void this.matching.matchAndNotify(deviceId).catch((err: unknown) => {
+      this.logger.error(
+        `matchAndNotify failed for ${deviceId}: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+    });
+
+    return {
+      ...gated,
+      device_id: deviceId,
+    };
+  }
+
+  /** Pure hazard pipeline for unit tests. */
+  applyHazardPipeline(scan: DeviceScan): DeviceScan {
+    const forced = overrideHazardFromText({
+      brand: scan.brand,
+      model: scan.model,
+      components: scan.open_chassis_components,
+      labels: scan.salvageable_parts.map((p) => p.label),
+    });
+
+    const merged: DeviceScan =
+      forced !== null
+        ? {
+            ...scan,
+            hazard_tier: forced,
+          }
+        : scan;
+
+    return applyHazardGate(merged);
+  }
+
+  private async runGeminiVision(
+    request: VisionScanRequest,
+  ): Promise<DeviceScan> {
+    const apiKey = this.config.get('GOOGLE_GENERATIVE_AI_API_KEY', {
+      infer: true,
+    });
+    const google = createGoogleGenerativeAI({ apiKey });
+
+    const imageParts = request.frames_base64.map((data) => ({
+      type: 'image' as const,
+      image: data,
+      mimeType: request.mime_type,
+    }));
+
+    try {
+      const { object } = await generateObject({
+        model: google('gemini-2.0-flash'),
+        schema: DeviceScanSchema,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: [
+                  'Identify this e-waste device for salvage harvesting.',
+                  'Return structured fields only.',
+                  'Set hazard_tier carefully: HIGH_VOLTAGE_LOCKOUT for CRT, microwave, UPS lead-acid, swollen LiPo, laser-printer fuser;',
+                  'BATTERY_CAUTION for intact batteries; SAFE_LOW_VOLTAGE otherwise.',
+                  'If HIGH_VOLTAGE_LOCKOUT, teardown_steps must be an empty array.',
+                  'ifixit_guide_url may be null.',
+                ].join(' '),
+              },
+              ...imageParts,
+            ],
+          },
+        ],
+      });
+
+      return DeviceScanSchema.parse(object);
+    } catch (err) {
+      this.logger.error(
+        `Gemini vision failed: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      throw new HttpException(
+        'Vision model failed',
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+  }
+
+  private async persistScan(
+    donorId: string,
+    scan: DeviceScan,
+    request: VisionScanRequest,
+  ): Promise<string> {
+    const location =
+      request.lat !== undefined && request.lng !== undefined
+        ? `SRID=4326;POINT(${request.lng} ${request.lat})`
+        : null;
+
+    const { data: deviceRow, error: deviceErr } = await this.supabase.admin
+      .from('devices')
+      .insert({
+        donor_id: donorId,
+        brand: scan.brand,
+        model: scan.model,
+        hazard_tier: scan.hazard_tier,
+        status: 'AVAILABLE',
+        weight_kg: scan.estimated_weight_kg,
+        value_usd: scan.estimated_total_value_usd,
+        teardown_steps: scan.teardown_steps,
+        location,
+        scan_payload: scan,
+      })
+      .select('id')
+      .single();
+
+    if (deviceErr || !deviceRow) {
+      throw new HttpException(
+        deviceErr?.message ?? 'Failed to insert device',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    const device = InsertedDeviceSchema.parse(deviceRow);
+
+    if (scan.salvageable_parts.length > 0) {
+      const partRows = [];
+      for (const part of scan.salvageable_parts) {
+        const embedding = await this.embeddings.embedText(part.label);
+        partRows.push({
+          device_id: device.id,
+          kind: part.kind,
+          label: part.label,
+          salvage_probability: part.salvage_probability,
+          estimated_value_usd: part.estimated_value_usd,
+          embedding,
+        });
+      }
+
+      const { error: partsErr } = await this.supabase.admin
+        .from('inferred_parts')
+        .insert(partRows);
+
+      if (partsErr) {
+        throw new HttpException(
+          partsErr.message,
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+      }
+    }
+
+    return device.id;
+  }
+}

@@ -15,9 +15,14 @@ async function bootstrap(): Promise<void> {
   );
 
   app.setGlobalPrefix('api/v1');
+  app.enableCors({
+    origin: true,
+    credentials: true,
+  });
 
   const portRaw = process.env.PORT;
-  const port = portRaw !== undefined && portRaw.length > 0 ? Number(portRaw) : 3001;
+  const port =
+    portRaw !== undefined && portRaw.length > 0 ? Number(portRaw) : 3001;
 
   if (!Number.isFinite(port)) {
     throw new Error(`Invalid PORT: ${portRaw}`);

@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
 
-/** Phase 1 stub — claims + expiry cron wired in Phase 3. */
-@Module({})
+import { ClaimsController } from './claims.controller';
+import { ClaimsService } from './claims.service';
+
+@Module({
+  controllers: [ClaimsController],
+  providers: [ClaimsService],
+  exports: [ClaimsService],
+})
 export class ClaimsModule {}

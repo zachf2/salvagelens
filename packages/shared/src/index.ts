@@ -8,12 +8,20 @@ export {
 } from './device-scan.js';
 export { VisionScanRequestSchema, type VisionScanRequest } from './vision-request.js';
 export {
+  VisionScanResponseSchema,
+  type VisionScanResponse,
+} from './vision-response.js';
+export {
   ClaimStatusSchema,
   ClaimDTOSchema,
   ClaimCreateResultSchema,
+  ClaimCreateRequestSchema,
+  ClaimCompleteRequestSchema,
   type ClaimStatus,
   type ClaimDTO,
   type ClaimCreateResult,
+  type ClaimCreateRequest,
+  type ClaimCompleteRequest,
 } from './claim.js';
 export { WishlistCreateSchema, type WishlistCreate } from './wishlist.js';
 export { PushSubscriptionSchema, type PushSubscription } from './push.js';
