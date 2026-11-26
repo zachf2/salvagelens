@@ -13,6 +13,10 @@ Turborepo + pnpm monorepo for SalvageLens (Gemini vision + Gemini embeddings · 
 ## Quickstart
 
 1. Copy env: `cp .env.example .env` and fill hosted Supabase + API keys.
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`; replaces legacy anon key)
+   - `SUPABASE_SECRET_KEY` (`sb_secret_…`; replaces legacy service-role key)
+   - Prefer JWKS for API JWT validation; `SUPABASE_JWT_SECRET` is optional/legacy only.
 2. Install: `pnpm install`
 3. Typecheck: `pnpm typecheck`
 4. Shared tests: `pnpm --filter @salvagelens/shared test`
