@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Probe Gemini text-embedding-004 output dimensions.
+ * Probe Gemini embedding output dimensions (gemini-embedding-001 @ 768).
  *
  * Usage:
  *   GOOGLE_GENERATIVE_AI_API_KEY=... node scripts/probe-embed-dims.mjs
@@ -13,7 +13,7 @@
  */
 
 const DEFAULT_DIMS = 768;
-const MODEL = 'text-embedding-004';
+const MODEL = 'gemini-embedding-001';
 
 const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
@@ -38,6 +38,7 @@ const res = await fetch(url, {
   body: JSON.stringify({
     model: `models/${MODEL}`,
     content: { parts: [{ text: 'salvage stepper motor NEMA PSU' }] },
+    outputDimensionality: DEFAULT_DIMS,
   }),
 });
 

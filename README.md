@@ -42,7 +42,7 @@ Harvester map Realtime intentionally lets authenticated clients `SELECT` devices
 ## Notes
 
 - No Discord / Twilio — Web Push (VAPID) only.
-- **No OpenAI** — vision and embeddings use Gemini only (`text-embedding-004`, dims **768** via `EMBEDDING_DIMS`).
+- **No OpenAI** — vision and embeddings use Gemini only (`gemini-embedding-001` @ **768** via `EMBEDDING_DIMS`).
 - DTOs come from `@salvagelens/shared` Zod schemas (no `any` / `as`).
 - AI, iFixit, embeddings, and cron live in NestJS — not Next.js Route Handlers.
 - Hazard pipeline: `overrideHazardFromText` → `applyHazardGate`.
