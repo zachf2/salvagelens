@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 
-/** Phase 1 stub — iFixit search wired in Phase 3. */
-@Module({})
+import { IfixitService } from './ifixit.service';
+
+@Module({
+  providers: [IfixitService],
+  exports: [IfixitService],
+})
 export class IfixitModule {}
