@@ -7,7 +7,9 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "seed:embeddings": "node scripts/gen-seed-embeddings.mjs",
+    "probe:embed-dims": "node scripts/probe-embed-dims.mjs"
   },
   "devDependencies": {
     "turbo": "^2.3.3",
