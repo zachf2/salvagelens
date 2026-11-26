@@ -1,6 +1,6 @@
 # SalvageLens
 
-Turborepo + pnpm monorepo for SalvageLens (Gemini vision · Leaflet · magic-link auth · Web Push · hosted Supabase).
+Turborepo + pnpm monorepo for SalvageLens (Gemini vision + Gemini embeddings · Leaflet · magic-link auth · Web Push · hosted Supabase).
 
 ## Workspaces
 
@@ -20,8 +20,25 @@ Turborepo + pnpm monorepo for SalvageLens (Gemini vision · Leaflet · magic-lin
 
 API health: `curl -s localhost:3001/api/v1/health`
 
+Optional embed-dim probe (defaults to **768** without a key):
+
+```bash
+node scripts/probe-embed-dims.mjs
+# or: GOOGLE_GENERATIVE_AI_API_KEY=... node scripts/probe-embed-dims.mjs
+```
+
+## Deploy API always-on (Fly/Railway)
+
+Run NestJS as **one long-lived process** on Fly.io or Railway (cron expiry + Web Push need a persistent host). Do **not** deploy the API as Vercel serverless.
+
+## Realtime map reads
+
+Harvester map Realtime intentionally lets authenticated clients `SELECT` devices in `AVAILABLE` / `CLAIMED` status. Org wishlist writes stay owner-scoped (`owner_id = auth.uid()`).
+
 ## Notes
 
 - No Discord / Twilio — Web Push (VAPID) only.
+- **No OpenAI** — vision and embeddings use Gemini only (`text-embedding-004`, dims **768** via `EMBEDDING_DIMS`).
 - DTOs come from `@salvagelens/shared` Zod schemas (no `any` / `as`).
 - AI, iFixit, embeddings, and cron live in NestJS — not Next.js Route Handlers.
+- Hazard pipeline: `overrideHazardFromText` → `applyHazardGate`.

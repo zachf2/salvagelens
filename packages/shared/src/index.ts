@@ -7,7 +7,19 @@ export {
   type SalvageablePart,
 } from './device-scan.js';
 export { VisionScanRequestSchema, type VisionScanRequest } from './vision-request.js';
-export { ClaimDTOSchema, type ClaimDTO } from './claim.js';
+export {
+  ClaimStatusSchema,
+  ClaimDTOSchema,
+  ClaimCreateResultSchema,
+  type ClaimStatus,
+  type ClaimDTO,
+  type ClaimCreateResult,
+} from './claim.js';
 export { WishlistCreateSchema, type WishlistCreate } from './wishlist.js';
 export { PushSubscriptionSchema, type PushSubscription } from './push.js';
 export { applyHazardGate } from './safety-gate.js';
+export {
+  overrideHazardFromText,
+  type HazardOverrideInput,
+} from './safety-override.js';
+export { EMBEDDING_DIMS } from './embedding.js';
