@@ -1,11 +1,33 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Barlow } from 'next/font/google';
 import type { ReactNode } from 'react';
 
+import { AppShell } from '@/components/layout/app-shell';
+
 import './globals.css';
+
+const barlow = Barlow({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-barlow',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'SalvageLens',
   description: 'Scan e-waste. Salvage parts. Divert landfill.',
+  applicationName: 'SalvageLens',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'SalvageLens',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0A0A0B',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({
@@ -14,14 +36,9 @@ export default function RootLayout({
   children: ReactNode;
 }>): ReactNode {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${barlow.variable}`}>
       <body className="min-h-screen font-sans antialiased">
-        <header className="border-b border-surface-border/80 px-6 py-4">
-          <a href="/" className="text-lg font-semibold tracking-tight text-ink">
-            SalvageLens
-          </a>
-        </header>
-        <main className="px-6 py-10">{children}</main>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
