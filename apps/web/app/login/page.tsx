@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
+import { Suspense } from 'react';
+
+import { LoginForm } from '@/components/auth/login-form';
+import { Island } from '@/components/ui/island';
 
 export default function LoginPage(): ReactNode {
   return (
-    <section className="mx-auto max-w-md space-y-4">
-      <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
-      <p className="text-ink-muted">
-        Magic-link auth via Supabase will land here in Phase 4.
-      </p>
-    </section>
+    <Suspense
+      fallback={<Island className="mx-auto max-w-md p-5 text-sm text-ink-muted">Loading…</Island>}
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

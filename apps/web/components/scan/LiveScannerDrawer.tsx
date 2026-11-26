@@ -1,0 +1,250 @@
+'use client';
+
+import { VisionScanRequestSchema } from '@salvagelens/shared';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { Button } from '@/components/ui/button';
+import { Island } from '@/components/ui/island';
+import { postVisionScan } from '@/lib/api';
+import { getAccessToken } from '@/lib/session';
+import { useScannerStore } from '@/stores/scanner-store';
+
+const MAX_FRAMES = 4;
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buffer = await blob.arrayBuffer();
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    binary += String.fromCharCode(bytes[i] ?? 0);
+  }
+  return btoa(binary);
+}
+
+export function LiveScannerDrawer() {
+  const router = useRouter();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+
+  const frames = useScannerStore((s) => s.frames);
+  const uploading = useScannerStore((s) => s.uploading);
+  const setFrames = useScannerStore((s) => s.setFrames);
+  const setUploading = useScannerStore((s) => s.setUploading);
+  const setLastResult = useScannerStore((s) => s.setLastResult);
+
+  const stopCamera = useCallback(() => {
+    for (const track of streamRef.current?.getTracks() ?? []) {
+      track.stop();
+    }
+    streamRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function startCamera() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Camera API unavailable — use file upload instead.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+        if (cancelled) {
+          for (const track of stream.getTracks()) {
+            track.stop();
+          }
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+      } catch {
+        setCameraError('Camera permission denied — use file upload instead.');
+      }
+    }
+
+    void startCamera();
+    return () => {
+      cancelled = true;
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  const captureFrame = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) {
+      setError('Camera is not ready yet.');
+      return;
+    }
+    if (frames.length >= MAX_FRAMES) {
+      setError(`Capture up to ${MAX_FRAMES} frames.`);
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setError('Could not capture frame.');
+      return;
+    }
+    ctx.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85),
+    );
+    if (!blob) {
+      setError('Could not encode frame.');
+      return;
+    }
+    const base64 = await blobToBase64(blob);
+    setFrames([...frames, base64]);
+    setError(null);
+  }, [frames, setFrames]);
+
+  const onFileChange = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const files = event.target.files;
+      if (!files || files.length === 0) {
+        return;
+      }
+      const next: string[] = [...frames];
+      for (const file of Array.from(files)) {
+        if (next.length >= MAX_FRAMES) {
+          break;
+        }
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          setError('Use JPEG, PNG, or WebP images.');
+          continue;
+        }
+        next.push(await blobToBase64(file));
+      }
+      setFrames(next);
+      setError(null);
+      event.target.value = '';
+    },
+    [frames, setFrames],
+  );
+
+  const submitScan = useCallback(async () => {
+    setError(null);
+    const token = await getAccessToken();
+    if (!token) {
+      router.push('/login?next=/scan');
+      return;
+    }
+    if (frames.length === 0) {
+      setError('Capture or upload at least one frame.');
+      return;
+    }
+
+    const body = VisionScanRequestSchema.parse({
+      frames_base64: frames,
+      mime_type: 'image/jpeg',
+    });
+
+    setUploading(true);
+    try {
+      const result = await postVisionScan(token, body);
+      setLastResult(result);
+      stopCamera();
+      router.push(`/devices/${result.device_id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Scan failed');
+    } finally {
+      setUploading(false);
+    }
+  }, [frames, router, setLastResult, setUploading, stopCamera]);
+
+  return (
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-black">
+      <video
+        ref={videoRef}
+        className="absolute inset-0 h-full w-full object-cover"
+        playsInline
+        muted
+        autoPlay
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/40" />
+
+      {drawerOpen ? (
+        <div className="anim-drawer absolute inset-x-0 bottom-0 z-10 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-6 md:left-1/2 md:max-w-lg md:-translate-x-1/2 md:p-0">
+          <Island className="space-y-4 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                  Live scanner
+                </p>
+                <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink">
+                  Frame the open chassis
+                </h1>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDrawerOpen(false)}
+              >
+                Hide
+              </Button>
+            </div>
+
+            {cameraError ? (
+              <p className="text-sm text-ink-muted">{cameraError}</p>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void captureFrame()} disabled={uploading}>
+                Capture frame ({frames.length}/{MAX_FRAMES})
+              </Button>
+              <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-island-border bg-white/5 px-4 text-sm font-medium text-ink hover:bg-white/10">
+                Upload photos
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(event) => void onFileChange(event)}
+                />
+              </label>
+              <Button
+                variant="secondary"
+                onClick={() => setFrames([])}
+                disabled={frames.length === 0 || uploading}
+              >
+                Clear
+              </Button>
+            </div>
+
+            <Button
+              className="w-full"
+              size="lg"
+              onClick={() => void submitScan()}
+              disabled={uploading || frames.length === 0}
+            >
+              {uploading ? 'Analyzing…' : 'Analyze salvage'}
+            </Button>
+
+            {error ? (
+              <p className="text-sm text-hazard-lockout" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </Island>
+        </div>
+      ) : (
+        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
+          <Button onClick={() => setDrawerOpen(true)}>Show controls</Button>
+        </div>
+      )}
+    </div>
+  );
+}
