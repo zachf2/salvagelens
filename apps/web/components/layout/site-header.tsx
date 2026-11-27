@@ -1,15 +1,14 @@
 'use client';
 
-import { Button } from '@heroui/react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 
+import { AuthMenu } from '@/components/auth/auth-menu';
 import { NAV_ITEMS } from '@/components/layout/nav-items';
 import { cn } from '@/lib/cn';
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface">
@@ -48,9 +47,7 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <Button size="sm" className="shrink-0" onPress={() => router.push('/login')}>
-          Sign in
-        </Button>
+        <AuthMenu />
       </div>
     </header>
   );
