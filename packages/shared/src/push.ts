@@ -13,6 +13,8 @@ export type PushSubscription = z.infer<typeof PushSubscriptionSchema>;
 export const PushNotificationKindSchema = z.enum([
   'match',
   'claim_on_yours',
+  'claim_approved',
+  'claim_rejected',
   'claim_expiring',
   'depot_reminder',
 ]);

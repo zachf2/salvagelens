@@ -9,6 +9,7 @@ import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { ListState } from '@/components/ui/list-state';
 import { Panel } from '@/components/ui/panel';
+import { publishDevice } from '@/lib/api';
 import { resolveDeviceImage } from '@/lib/device-images';
 import {
   DEVICE_SELECT_LIST,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/devices';
 import { HAZARD_LABEL } from '@/lib/hazard';
 import { useOnlineStatus } from '@/lib/network';
+import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
 
 function pieceDescription(device: DeviceRow): string {
@@ -116,6 +118,27 @@ export function MyInventory() {
     setDevices((prev) => prev.filter((d) => d.id !== deviceId));
   }
 
+  async function publish(deviceId: string) {
+    setBusyId(deviceId);
+    setError(null);
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Sign in required');
+      }
+      await publishDevice(token, deviceId);
+      setDevices((prev) =>
+        prev.map((d) =>
+          d.id === deviceId ? { ...d, status: 'AVAILABLE' as const } : d,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Publish failed');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function completeDropoff(deviceId: string) {
     setBusyId(deviceId);
     setError(null);
@@ -141,8 +164,9 @@ export function MyInventory() {
           My devices
         </h1>
         <p className="mt-2 max-w-xl text-sm text-muted">
-          Your inventory, including high-voltage lockouts that route to certified depots.
-          Completed handoffs are archived off this list.
+          Scans stay in your inventory until you list them in the catalog.
+          Lockouts never appear in the public catalog — route them to certified
+          depots.
         </p>
       </div>
 
@@ -203,7 +227,7 @@ export function MyInventory() {
                         Mark dropped off
                       </Button>
                     )}
-                    {device.status === 'AVAILABLE' ? (
+                    {device.status === 'UNLISTED' ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -224,7 +248,7 @@ export function MyInventory() {
       {others.length > 0 ? (
         <section className="space-y-3" aria-labelledby="mine-heading">
           <h2 id="mine-heading" className="text-lg font-semibold text-foreground">
-            Claimable & claimed
+            Inventory & listed
           </h2>
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {others.map((device) => (
@@ -245,23 +269,45 @@ export function MyInventory() {
                     <div className="flex flex-wrap items-center gap-2">
                       <HazardChip tier={device.hazard_tier} />
                       <Chip size="sm" variant="secondary">
-                        {device.status}
+                        {device.status === 'UNLISTED'
+                          ? 'In inventory'
+                          : device.status}
                       </Chip>
                     </div>
                     <h3 className="text-lg font-semibold text-foreground">{deviceTitle(device)}</h3>
                     <p className="text-sm text-muted">{pieceDescription(device)}</p>
                   </Link>
-                  {device.status === 'AVAILABLE' ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="self-start"
-                      isPending={busyId === device.id}
-                      onPress={() => void withdraw(device.id)}
-                    >
-                      Withdraw
-                    </Button>
-                  ) : null}
+                  <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                    {device.status === 'UNLISTED' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          isPending={busyId === device.id}
+                          onPress={() => void publish(device.id)}
+                        >
+                          List in catalog
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isPending={busyId === device.id}
+                          onPress={() => void withdraw(device.id)}
+                        >
+                          Withdraw
+                        </Button>
+                      </>
+                    ) : null}
+                    {device.status === 'AVAILABLE' ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isPending={busyId === device.id}
+                        onPress={() => void withdraw(device.id)}
+                      >
+                        Withdraw
+                      </Button>
+                    ) : null}
+                  </div>
                 </Panel>
               </li>
             ))}

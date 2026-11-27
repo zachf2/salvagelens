@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 
 import { AuthModule } from './auth/auth.module';
 import { ClaimsModule } from './claims/claims.module';
+import { DevicesModule } from './devices/devices.module';
 import { EnvSchema } from './config/env.schema';
 import { HealthModule } from './health/health.module';
 import { IfixitModule } from './ifixit/ifixit.module';
@@ -27,6 +28,7 @@ import { VisionModule } from './vision/vision.module';
     IfixitModule,
     MatchingModule,
     ClaimsModule,
+    DevicesModule,
     PushModule,
     ImpactModule,
   ],

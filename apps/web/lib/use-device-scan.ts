@@ -20,7 +20,7 @@ export function deviceFromScanResult(
     brand: result.brand,
     model: result.model,
     hazard_tier: result.hazard_tier,
-    status: 'AVAILABLE',
+    status: 'UNLISTED',
     weight_kg: result.estimated_weight_kg,
     value_usd: result.estimated_total_value_usd,
     teardown_steps: result.teardown_steps,

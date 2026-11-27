@@ -10,7 +10,13 @@ export const DeviceRowSchema = z.object({
   brand: z.string(),
   model: z.string(),
   hazard_tier: HazardTierSchema,
-  status: z.enum(['AVAILABLE', 'CLAIMED', 'HANDED_OFF', 'DROPOFF_ROUTED']),
+  status: z.enum([
+    'UNLISTED',
+    'AVAILABLE',
+    'CLAIMED',
+    'HANDED_OFF',
+    'DROPOFF_ROUTED',
+  ]),
   weight_kg: z.union([z.number(), z.string()]),
   value_usd: z.union([z.number(), z.string()]),
   teardown_steps: z.array(z.string()).nullable().optional(),
@@ -29,6 +35,7 @@ export const DeviceRowSchema = z.object({
 });
 
 export type DeviceStatus =
+  | 'UNLISTED'
   | 'AVAILABLE'
   | 'CLAIMED'
   | 'HANDED_OFF'

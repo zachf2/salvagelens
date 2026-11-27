@@ -61,6 +61,10 @@ const migRealApp = readFileSync(
   join(ROOT, 'supabase/migrations/20261127120000_real_app_product_lock.sql'),
   'utf8',
 );
+const migInventoryClaim = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127200000_inventory_claim_approve.sql'),
+  'utf8',
+);
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
 const migResult = await runSql('migration_init', migInit);
@@ -68,6 +72,12 @@ if (!migResult.ok) process.exit(1);
 
 const realAppResult = await runSql('migration_real_app', migRealApp);
 if (!realAppResult.ok) process.exit(1);
+
+const inventoryClaimResult = await runSql(
+  'migration_inventory_claim_approve',
+  migInventoryClaim,
+);
+if (!inventoryClaimResult.ok) process.exit(1);
 
 // Best-effort: mark migrations applied so future db push skips them
 await runSql(
@@ -78,14 +88,15 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     begin
       insert into supabase_migrations.schema_migrations (version)
-      values ('20261124120000'), ('20261127120000')
+      values ('20261124120000'), ('20261127120000'), ('20261127200000')
       on conflict do nothing;
     exception when others then
       begin
         insert into supabase_migrations.schema_migrations (version, name)
         values
           ('20261124120000', 'init'),
-          ('20261127120000', 'real_app_product_lock')
+          ('20261127120000', 'real_app_product_lock'),
+          ('20261127200000', 'inventory_claim_approve')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;
@@ -106,7 +117,7 @@ await runSql(
 );
 await runSql(
   'verify_procs',
-  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim') order by 1;",
+  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim','publish_device','approve_claim','reject_claim') order by 1;",
 );
 await runSql(
   'verify_wishlists',

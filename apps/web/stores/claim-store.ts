@@ -3,7 +3,7 @@ import { create } from 'zustand';
 export type ClaimState = {
   claimId: string | null;
   handoffPin: string | null;
-  setClaim: (claimId: string, handoffPin: string) => void;
+  setClaim: (claimId: string, handoffPin: string | null) => void;
   clear: () => void;
 };
 

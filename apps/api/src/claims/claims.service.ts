@@ -22,6 +22,16 @@ import { SupabaseService } from '../supabase/supabase.service';
 
 const CreateClaimRpcRowSchema = z.object({
   claim_id: z.string().uuid(),
+  handoff_pin: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable()
+    .optional(),
+  expires_at: z.string(),
+});
+
+const ApproveClaimRpcRowSchema = z.object({
+  claim_id: z.string().uuid(),
   handoff_pin: z.string().regex(/^\d{4}$/),
   expires_at: z.string(),
 });
@@ -30,8 +40,14 @@ const ClaimRowSchema = z.object({
   id: z.string().uuid(),
   device_id: z.string().uuid(),
   claimer_id: z.string().uuid(),
-  handoff_pin_hash: z.string(),
-  status: z.enum(['ACTIVE', 'COMPLETED', 'EXPIRED', 'CANCELLED']),
+  handoff_pin_hash: z.string().nullable(),
+  status: z.enum([
+    'PENDING_APPROVAL',
+    'ACTIVE',
+    'COMPLETED',
+    'EXPIRED',
+    'CANCELLED',
+  ]),
   expires_at: z.string(),
   created_at: z.string(),
 });
@@ -82,22 +98,22 @@ export class ClaimsService {
       .eq('id', parsed.data.claim_id)
       .maybeSingle();
 
-    void this.notifyDonorOfClaim(body.device_id, parsed.data.claim_id).catch(
-      (err: unknown) => {
-        this.logger.warn(
-          `claim_on_yours push failed: ${err instanceof Error ? err.message : 'unknown'}`,
-        );
-      },
-    );
+    void this.notifyDonorOfClaimRequest(
+      body.device_id,
+      parsed.data.claim_id,
+    ).catch((err: unknown) => {
+      this.logger.warn(
+        `claim_on_yours push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+    });
 
     if (claimErr || !claimRow) {
-      // RPC succeeded; synthesize DTO from known fields.
       const dto = ClaimCreateResultSchema.parse({
         id: parsed.data.claim_id,
         device_id: body.device_id,
         claimer_id: user.id,
-        handoff_pin: parsed.data.handoff_pin,
-        status: 'ACTIVE',
+        handoff_pin: parsed.data.handoff_pin ?? null,
+        status: 'PENDING_APPROVAL',
         expires_at: new Date(parsed.data.expires_at).toISOString(),
         created_at: new Date().toISOString(),
       });
@@ -108,11 +124,94 @@ export class ClaimsService {
       id: claimRow.id,
       device_id: claimRow.device_id,
       claimer_id: claimRow.claimer_id,
+      handoff_pin: parsed.data.handoff_pin ?? null,
+      status: claimRow.status,
+      expires_at: new Date(claimRow.expires_at).toISOString(),
+      created_at: new Date(claimRow.created_at).toISOString(),
+    });
+  }
+
+  async approve(user: AuthUser, claimId: string): Promise<ClaimDTO> {
+    const client = this.supabase.asUser(user.accessToken);
+    const { data, error } = await client.rpc('approve_claim', {
+      p_claim_id: claimId,
+    });
+
+    if (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+    }
+
+    const row = Array.isArray(data) ? data[0] : data;
+    const parsed = ApproveClaimRpcRowSchema.safeParse(row);
+    if (!parsed.success) {
+      throw new HttpException(
+        'Unexpected approve_claim response',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    const { data: claimRow, error: claimErr } = await this.supabase.admin
+      .from('claims')
+      .select('id, device_id, claimer_id, status, expires_at, created_at')
+      .eq('id', parsed.data.claim_id)
+      .maybeSingle();
+
+    if (claimErr || !claimRow) {
+      throw new HttpException(
+        claimErr?.message ?? 'Claim missing after approve',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    void this.notifyClaimerOfDecision(claimRow.claimer_id, claimRow.device_id, claimId, true).catch(
+      (err: unknown) => {
+        this.logger.warn(
+          `claim_approved push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      },
+    );
+
+    return ClaimCreateResultSchema.parse({
+      id: claimRow.id,
+      device_id: claimRow.device_id,
+      claimer_id: claimRow.claimer_id,
       handoff_pin: parsed.data.handoff_pin,
       status: claimRow.status,
       expires_at: new Date(claimRow.expires_at).toISOString(),
       created_at: new Date(claimRow.created_at).toISOString(),
     });
+  }
+
+  async reject(user: AuthUser, claimId: string): Promise<{ ok: true }> {
+    const client = this.supabase.asUser(user.accessToken);
+    const { error } = await client.rpc('reject_claim', {
+      p_claim_id: claimId,
+    });
+
+    if (error) {
+      throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
+    }
+
+    const { data: claimRow } = await this.supabase.admin
+      .from('claims')
+      .select('claimer_id, device_id')
+      .eq('id', claimId)
+      .maybeSingle();
+
+    if (claimRow?.claimer_id && claimRow.device_id) {
+      void this.notifyClaimerOfDecision(
+        claimRow.claimer_id,
+        claimRow.device_id,
+        claimId,
+        false,
+      ).catch((err: unknown) => {
+        this.logger.warn(
+          `claim_rejected push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      });
+    }
+
+    return { ok: true };
   }
 
   async complete(
@@ -143,6 +242,12 @@ export class ClaimsService {
     }
     if (claim.status !== 'ACTIVE') {
       throw new HttpException('Claim is not active', HttpStatus.CONFLICT);
+    }
+    if (!claim.handoff_pin_hash) {
+      throw new HttpException(
+        'Claim has no handoff PIN',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
 
     const pinOk = await bcrypt.compare(body.pin, claim.handoff_pin_hash);
@@ -218,7 +323,7 @@ export class ClaimsService {
 
   /** Demo helper: force-release expired claims without waiting for cron. */
   async releaseExpired(): Promise<{ released: number }> {
-    return this.expireActiveClaims();
+    return this.expireOpenClaims();
   }
 
   @Cron('*/15 * * * *')
@@ -226,7 +331,7 @@ export class ClaimsService {
     try {
       await this.notifyExpiringClaims();
       await this.notifyDepotReminders();
-      const result = await this.expireActiveClaims();
+      const result = await this.expireOpenClaims();
       if (result.released > 0) {
         this.logger.log(`Expired ${result.released} claim(s)`);
       }
@@ -237,12 +342,12 @@ export class ClaimsService {
     }
   }
 
-  async expireActiveClaims(): Promise<{ released: number }> {
+  async expireOpenClaims(): Promise<{ released: number }> {
     const nowIso = new Date().toISOString();
     const { data, error } = await this.supabase.admin
       .from('claims')
-      .select('id, device_id')
-      .eq('status', 'ACTIVE')
+      .select('id, device_id, status')
+      .in('status', ['ACTIVE', 'PENDING_APPROVAL'])
       .lt('expires_at', nowIso);
 
     if (error) {
@@ -257,28 +362,33 @@ export class ClaimsService {
     for (const row of data) {
       const claimId = z.string().uuid().parse(row.id);
       const deviceId = z.string().uuid().parse(row.device_id);
+      const priorStatus = z
+        .enum(['ACTIVE', 'PENDING_APPROVAL'])
+        .parse(row.status);
 
       const { error: cErr } = await this.supabase.admin
         .from('claims')
         .update({ status: 'EXPIRED' })
         .eq('id', claimId)
-        .eq('status', 'ACTIVE');
+        .eq('status', priorStatus);
 
       if (cErr) {
         this.logger.warn(`Failed to expire claim ${claimId}: ${cErr.message}`);
         continue;
       }
 
-      const { error: dErr } = await this.supabase.admin
-        .from('devices')
-        .update({ status: 'AVAILABLE' })
-        .eq('id', deviceId)
-        .eq('status', 'CLAIMED');
+      if (priorStatus === 'ACTIVE') {
+        const { error: dErr } = await this.supabase.admin
+          .from('devices')
+          .update({ status: 'AVAILABLE' })
+          .eq('id', deviceId)
+          .eq('status', 'CLAIMED');
 
-      if (dErr) {
-        this.logger.warn(
-          `Failed to release device ${deviceId}: ${dErr.message}`,
-        );
+        if (dErr) {
+          this.logger.warn(
+            `Failed to release device ${deviceId}: ${dErr.message}`,
+          );
+        }
       }
 
       released += 1;
@@ -287,12 +397,17 @@ export class ClaimsService {
     return { released };
   }
 
+  /** @deprecated Use expireOpenClaims — kept for existing tests. */
+  async expireActiveClaims(): Promise<{ released: number }> {
+    return this.expireOpenClaims();
+  }
+
   /** Test helper: verify PIN against hash (mirrors complete path). */
   async verifyPin(pin: string, hash: string): Promise<boolean> {
     return bcrypt.compare(pin, hash);
   }
 
-  private async notifyDonorOfClaim(
+  private async notifyDonorOfClaimRequest(
     deviceId: string,
     claimId: string,
   ): Promise<void> {
@@ -309,11 +424,29 @@ export class ClaimsService {
     const label = `${device.brand ?? 'Device'} ${device.model ?? ''}`.trim();
     await this.pushService.sendNotification(device.donor_id, {
       kind: 'claim_on_yours',
-      title: 'Someone claimed your device',
-      body: `${label} has an active claim. Meet for handoff.`,
+      title: 'Claim request on your device',
+      body: `${label} has a pending claim request. Approve or reject it.`,
       device_id: deviceId,
       claim_id: claimId,
-      url: `/inventory?device=${encodeURIComponent(deviceId)}`,
+      url: `/claims?device=${encodeURIComponent(deviceId)}`,
+    });
+  }
+
+  private async notifyClaimerOfDecision(
+    claimerId: string,
+    deviceId: string,
+    claimId: string,
+    approved: boolean,
+  ): Promise<void> {
+    await this.pushService.sendNotification(claimerId, {
+      kind: approved ? 'claim_approved' : 'claim_rejected',
+      title: approved ? 'Claim approved' : 'Claim rejected',
+      body: approved
+        ? 'The owner approved your claim. Meet for handoff with the PIN they share.'
+        : 'The owner rejected your claim request.',
+      device_id: deviceId,
+      claim_id: claimId,
+      url: `/claims?device=${encodeURIComponent(deviceId)}`,
     });
   }
 

@@ -23,9 +23,14 @@ self.addEventListener('push', (event) => {
       if (data.url) {
         payload.url = data.url;
       } else if (data.device_id) {
-        if (kind === 'claim_on_yours' || kind === 'depot_reminder') {
+        if (kind === 'depot_reminder') {
           payload.url = `/inventory?device=${encodeURIComponent(data.device_id)}`;
-        } else if (kind === 'claim_expiring') {
+        } else if (
+          kind === 'claim_on_yours' ||
+          kind === 'claim_expiring' ||
+          kind === 'claim_approved' ||
+          kind === 'claim_rejected'
+        ) {
           payload.url = `/claims?device=${encodeURIComponent(data.device_id)}`;
         } else {
           payload.url = `/catalog?device=${encodeURIComponent(data.device_id)}`;
