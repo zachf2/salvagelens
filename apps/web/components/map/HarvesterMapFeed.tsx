@@ -1,14 +1,15 @@
 'use client';
 
+import { Button, Chip } from '@heroui/react';
 import L from 'leaflet';
-import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
-import { Island } from '@/components/ui/island';
+import { HazardChip } from '@/components/ui/hazard-chip';
+import { Panel } from '@/components/ui/panel';
 import { normalizeDevice, type DeviceRow } from '@/lib/devices';
-import { HAZARD_CLASS, HAZARD_LABEL } from '@/lib/hazard';
+import { HAZARD_LABEL } from '@/lib/hazard';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/cn';
 
@@ -26,13 +27,14 @@ function makePinIcon(tier: string): L.DivIcon {
 
   return L.divIcon({
     className: 'anim-pin-pop',
-    html: `<span style="display:block;width:14px;height:14px;border-radius:9999px;background:${color};box-shadow:0 0 0 3px rgba(10,10,11,0.85),0 8px 18px rgba(0,0,0,0.45);"></span>`,
+    html: `<span style="display:block;width:14px;height:14px;border-radius:9999px;background:${color};box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,0.25);"></span>`,
     iconSize: [14, 14],
     iconAnchor: [7, 7],
   });
 }
 
 export function HarvesterMapFeed() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const highlightId = searchParams.get('device');
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
@@ -57,7 +59,7 @@ export function HarvesterMapFeed() {
       attributionControl: true,
     }).setView(DEFAULT_CENTER, 12);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO',
       maxZoom: 19,
@@ -80,22 +82,22 @@ export function HarvesterMapFeed() {
     }
 
     const seen = new Set<string>();
-    for (const device of devices) {
-      if (!device.latLng) {
+    for (const row of devices) {
+      if (!row.latLng) {
         continue;
       }
-      seen.add(device.id);
-      const existing = markersRef.current.get(device.id);
+      seen.add(row.id);
+      const existing = markersRef.current.get(row.id);
       if (existing) {
-        existing.setLatLng([device.latLng.lat, device.latLng.lng]);
-        existing.setIcon(makePinIcon(device.hazard_tier));
+        existing.setLatLng([row.latLng.lat, row.latLng.lng]);
+        existing.setIcon(makePinIcon(row.hazard_tier));
         continue;
       }
-      const marker = L.marker([device.latLng.lat, device.latLng.lng], {
-        icon: makePinIcon(device.hazard_tier),
+      const marker = L.marker([row.latLng.lat, row.latLng.lng], {
+        icon: makePinIcon(row.hazard_tier),
       }).addTo(map);
-      marker.on('click', () => setSelectedId(device.id));
-      markersRef.current.set(device.id, marker);
+      marker.on('click', () => setSelectedId(row.id));
+      markersRef.current.set(row.id, marker);
     }
 
     for (const [id, marker] of markersRef.current.entries()) {
@@ -162,85 +164,83 @@ export function HarvesterMapFeed() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-      <Island className="overflow-hidden p-0">
+      <Panel className="overflow-hidden p-0">
         <div ref={mapNodeRef} className="h-[52vh] min-h-[320px] w-full lg:h-[70vh]" />
-      </Island>
+      </Panel>
 
       <div className="space-y-4">
-        <Island className="p-5">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+        <Panel className="p-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Harvester map
           </h1>
-          <p className="mt-2 text-sm text-ink-muted">
+          <p className="mt-2 text-sm text-muted">
             Live AVAILABLE and CLAIMED devices near you. Pins update over
             Supabase Realtime.
           </p>
-        </Island>
+        </Panel>
 
         {error ? (
-          <Island className="p-4 text-sm text-hazard-lockout">{error}</Island>
+          <Panel className="p-4 text-sm text-danger">{error}</Panel>
         ) : null}
 
         {selected ? (
-          <Island className="space-y-3 p-5">
+          <Panel className="space-y-3 p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={cn('tag-pill', HAZARD_CLASS[selected.hazard_tier])}>
-                {HAZARD_LABEL[selected.hazard_tier]}
-              </span>
-              <span className="tag-pill border border-island-border bg-white/5 text-ink-secondary">
+              <HazardChip tier={selected.hazard_tier} />
+              <Chip size="sm" variant="secondary">
                 {selected.status}
-              </span>
+              </Chip>
             </div>
-            <h2 className="text-lg font-semibold text-ink">
+            <h2 className="text-lg font-semibold text-foreground">
               {selected.brand} {selected.model}
             </h2>
-            <p className="text-sm text-ink-muted">
+            <p className="text-sm text-muted">
               {Number(selected.weight_kg).toFixed(1)} kg · $
               {Number(selected.value_usd).toFixed(2)} salvage estimate
             </p>
             <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/devices/${selected.id}`}
-                className="inline-flex h-11 items-center rounded-xl border border-island-border bg-white/5 px-4 text-sm font-medium text-ink hover:bg-white/10"
+              <Button
+                variant="secondary"
+                onPress={() => router.push(`/devices/${selected.id}`)}
               >
                 Open detail
-              </Link>
+              </Button>
               {selected.status === 'AVAILABLE' &&
               selected.hazard_tier !== 'HIGH_VOLTAGE_LOCKOUT' ? (
                 <ClaimButton deviceId={selected.id} />
               ) : null}
             </div>
-          </Island>
+          </Panel>
         ) : null}
 
-        <Island className="max-h-[40vh] overflow-y-auto p-0">
-          <ul className="divide-y divide-island-border/80">
+        <Panel className="max-h-[40vh] overflow-y-auto p-0">
+          <ul className="divide-y divide-border" aria-label="Devices on map">
             {devices.map((device) => (
               <li key={device.id}>
                 <button
                   type="button"
                   className={cn(
-                    'flex w-full flex-col items-start gap-1 px-4 py-3 text-left transition-colors hover:bg-white/5',
-                    selectedId === device.id && 'bg-accent-soft/40',
+                    'flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left transition-colors hover:bg-surface-secondary',
+                    selectedId === device.id && 'bg-accent/10',
                   )}
                   onClick={() => setSelectedId(device.id)}
                 >
-                  <span className="text-sm font-medium text-ink">
+                  <span className="text-sm font-medium text-foreground">
                     {device.brand} {device.model}
                   </span>
-                  <span className="text-xs text-ink-muted">
+                  <span className="text-xs text-muted">
                     {device.status} · {HAZARD_LABEL[device.hazard_tier]}
                   </span>
                 </button>
               </li>
             ))}
             {devices.length === 0 && !error ? (
-              <li className="px-4 py-6 text-sm text-ink-muted">
+              <li className="px-4 py-6 text-sm text-muted">
                 No devices on the map yet.
               </li>
             ) : null}
           </ul>
-        </Island>
+        </Panel>
       </div>
     </div>
   );

@@ -20,14 +20,14 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'SalvageLens',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0A0A0B',
-  colorScheme: 'dark',
+  themeColor: '#FAFAFA',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({
@@ -36,8 +36,8 @@ export default function RootLayout({
   children: ReactNode;
 }>): ReactNode {
   return (
-    <html lang="en" className={`dark ${barlow.variable}`}>
-      <body className="min-h-screen font-sans antialiased">
+    <html lang="en" className={`light ${barlow.variable}`} data-theme="light">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>
