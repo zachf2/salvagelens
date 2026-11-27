@@ -1,21 +1,14 @@
-'use client';
-
-import dynamic from 'next/dynamic';
+import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { Panel } from '@/components/ui/panel';
+type MapRedirectProps = {
+  searchParams: Promise<{ device?: string }>;
+};
 
-const HarvesterMapFeed = dynamic(
-  () =>
-    import('@/components/map/HarvesterMapFeed').then((mod) => mod.HarvesterMapFeed),
-  {
-    ssr: false,
-    loading: () => (
-      <Panel className="p-5 text-sm text-muted">Loading map…</Panel>
-    ),
-  },
-);
-
-export default function MapPage(): ReactNode {
-  return <HarvesterMapFeed />;
+export default async function MapRedirect({
+  searchParams,
+}: MapRedirectProps): Promise<ReactNode> {
+  const params = await searchParams;
+  const device = params.device;
+  redirect(device ? `/catalog?device=${encodeURIComponent(device)}` : '/catalog');
 }

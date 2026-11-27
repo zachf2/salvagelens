@@ -11,6 +11,30 @@ type TeardownSafetyGateProps = {
   scan: DeviceScan;
 };
 
+function StepCards({ steps }: { steps: string[] }) {
+  if (steps.length === 0) {
+    return <p className="text-sm text-muted">No teardown steps returned.</p>;
+  }
+
+  return (
+    <ol className="space-y-3">
+      {steps.map((step, index) => (
+        <li key={`${index}-${step}`}>
+          <Panel className="flex items-center gap-4 p-4 sm:gap-6 sm:p-6">
+            <span
+              className="w-14 shrink-0 text-4xl font-semibold tabular-nums leading-none tracking-tight text-accent sm:w-16 sm:text-5xl"
+              aria-hidden
+            >
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <p className="min-w-0 text-base text-foreground sm:text-lg">{step}</p>
+          </Panel>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function trustedTier(scan: DeviceScan): HazardTier {
   // Never trust client-only mutation: lockout always wins if server said so.
   return scan.hazard_tier;
@@ -33,52 +57,41 @@ export function TeardownSafetyGate({ scan }: TeardownSafetyGateProps) {
 
   if (tier === 'BATTERY_CAUTION') {
     return (
-      <Panel className="space-y-4 p-5">
-        <HazardChip tier={tier} />
-        <p className="text-sm text-muted">
-          Battery hazards require an explicit acknowledgment before steps are
-          shown.
-        </p>
-        <Checkbox
-          isSelected={batteryAck}
-          onChange={setBatteryAck}
-          name="battery-ack"
-        >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            I understand swollen or damaged cells can ignite and I will follow
-            battery-safe handling.
-          </Checkbox.Content>
-        </Checkbox>
-        {batteryAck ? (
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted">
-            {scan.teardown_steps.map((step: string) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        ) : (
-          <Button isDisabled variant="secondary">
-            Confirm caution to reveal steps
-          </Button>
-        )}
-      </Panel>
+      <div className="space-y-4">
+        <Panel className="space-y-4 p-5">
+          <HazardChip tier={tier} />
+          <p className="text-sm text-muted">
+            Battery hazards require an explicit acknowledgment before steps are
+            shown.
+          </p>
+          <Checkbox
+            isSelected={batteryAck}
+            onChange={setBatteryAck}
+            name="battery-ack"
+          >
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              I understand swollen or damaged cells can ignite and I will follow
+              battery-safe handling.
+            </Checkbox.Content>
+          </Checkbox>
+          {batteryAck ? null : (
+            <Button isDisabled variant="secondary">
+              Confirm caution to reveal steps
+            </Button>
+          )}
+        </Panel>
+        {batteryAck ? <StepCards steps={scan.teardown_steps} /> : null}
+      </div>
     );
   }
 
   return (
-    <Panel className="space-y-4 p-5">
+    <div className="space-y-4">
       <HazardChip tier={tier} />
-      {scan.teardown_steps.length === 0 ? (
-        <p className="text-sm text-muted">No teardown steps returned.</p>
-      ) : (
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-muted">
-          {scan.teardown_steps.map((step: string) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      )}
+      <StepCards steps={scan.teardown_steps} />
       {scan.ifixit_guide_url ? (
         <a
           href={scan.ifixit_guide_url}
@@ -89,6 +102,6 @@ export function TeardownSafetyGate({ scan }: TeardownSafetyGateProps) {
           Open iFixit guide
         </a>
       ) : null}
-    </Panel>
+    </div>
   );
 }

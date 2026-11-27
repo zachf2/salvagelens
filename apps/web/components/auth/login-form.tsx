@@ -4,17 +4,37 @@ import { Button, Input, Label, TextField } from '@heroui/react';
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
+import { sendMagicLink } from '@/app/login/actions';
 import { Panel } from '@/components/ui/panel';
-import { createClient } from '@/lib/supabase/client';
+
+function loginErrorMessage(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  const message = err instanceof Error ? err.message : '';
+  if (
+    code === 'over_email_send_rate_limit' ||
+    /rate limit/i.test(message)
+  ) {
+    return 'The email sender is rate limited. Wait about an hour, then request another link. Sending again will not get through sooner.';
+  }
+  return message || 'Could not send link';
+}
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const next = searchParams.get('next') ?? '/map';
+  const next = searchParams.get('next') ?? '/catalog';
+  const callbackFailed = searchParams.get('error') === 'auth';
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>(
-    'idle',
+    callbackFailed ? 'error' : 'idle',
   );
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    callbackFailed
+      ? 'That magic link is invalid or expired. Request a new one.'
+      : null,
+  );
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,22 +42,15 @@ export function LoginForm() {
     setMessage(null);
 
     try {
-      const supabase = createClient();
-      const origin = window.location.origin;
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
-        },
-      });
-      if (error) {
-        throw error;
+      const result = await sendMagicLink(email, next);
+      if (result.error) {
+        throw new Error(result.error);
       }
       setStatus('sent');
       setMessage('Check your email for the magic link.');
     } catch (err) {
       setStatus('error');
-      setMessage(err instanceof Error ? err.message : 'Could not send link');
+      setMessage(loginErrorMessage(err));
     }
   }
 
@@ -47,7 +60,7 @@ export function LoginForm() {
         <p className="text-sm font-semibold tracking-[0.08em] text-accent">
           SalvageLens
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Sign in
         </h1>
         <p className="mt-2 text-sm text-muted">

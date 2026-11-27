@@ -10,5 +10,13 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient(url, key);
+  return createBrowserClient(url, key, {
+    auth: {
+      // The callback route exchanges the PKCE code. Leaving detection on makes
+      // the sidebar client consume that code, and the page then reports a
+      // missing verifier.
+      detectSessionInUrl: false,
+      flowType: 'pkce',
+    },
+  });
 }

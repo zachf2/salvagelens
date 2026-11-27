@@ -1,105 +1,54 @@
 'use client';
 
+import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import { Button, Chip } from '@heroui/react';
-import {
-  DeviceScanSchema,
-  type SalvageablePart,
-} from '@salvagelens/shared';
+import type { SalvageablePart } from '@salvagelens/shared';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
 import { HazardLockoutBanner } from '@/components/scan/HazardLockoutBanner';
-import { TeardownSafetyGate } from '@/components/scan/TeardownSafetyGate';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { Panel } from '@/components/ui/panel';
-import { normalizeDevice, type DeviceRow } from '@/lib/devices';
-import { createClient } from '@/lib/supabase/client';
-import { useScannerStore } from '@/stores/scanner-store';
+import { useDeviceScan } from '@/lib/use-device-scan';
 
 export default function DeviceDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const deviceId = params.id;
-  const lastResult = useScannerStore((s) => s.lastResult);
-  const [device, setDevice] = useState<DeviceRow | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { device, scan, error } = useDeviceScan(deviceId);
   const [lockoutOpen, setLockoutOpen] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const supabase = createClient();
-        const { data, error: queryError } = await supabase
-          .from('devices')
-          .select(
-            'id, brand, model, hazard_tier, status, weight_kg, value_usd, teardown_steps, scan_payload, location, created_at',
-          )
-          .eq('id', deviceId)
-          .maybeSingle();
-
-        if (cancelled) {
-          return;
-        }
-        if (queryError) {
-          setError(queryError.message);
-          return;
-        }
-        if (!data) {
-          setError('Device not found.');
-          return;
-        }
-        setDevice(normalizeDevice(data));
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load device');
-        }
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [deviceId]);
-
-  const scan = useMemo(() => {
-    if (lastResult && lastResult.device_id === deviceId) {
-      return DeviceScanSchema.parse(lastResult);
-    }
-    if (device?.scan_payload) {
-      const parsed = DeviceScanSchema.safeParse(device.scan_payload);
-      if (parsed.success) {
-        return parsed.data;
-      }
-    }
-    if (device) {
-      return DeviceScanSchema.parse({
-        brand: device.brand,
-        model: device.model,
-        open_chassis_components: [],
-        has_persistent_storage: false,
-        estimated_weight_kg: Number(device.weight_kg),
-        salvageable_parts: [],
-        hazard_tier: device.hazard_tier,
-        teardown_steps: device.teardown_steps ?? [],
-        ifixit_guide_url: null,
-        estimated_total_value_usd: Number(device.value_usd),
-      });
-    }
-    return null;
-  }, [device, deviceId, lastResult]);
+  const backToCatalog = (
+    <Button
+      variant="ghost"
+      className="-ml-3 w-auto"
+      onPress={() => router.push('/catalog')}
+    >
+      <ArrowLeftIcon aria-hidden />
+      Back to catalog
+    </Button>
+  );
 
   if (error) {
     return (
-      <Panel className="p-5 text-sm text-danger" role="alert">
-        {error}
-      </Panel>
+      <section className="space-y-4">
+        {backToCatalog}
+        <Panel className="p-5 text-sm text-danger" role="alert">
+          {error}
+        </Panel>
+      </section>
     );
   }
 
   if (!device || !scan) {
-    return <Panel className="p-5 text-sm text-muted">Loading device…</Panel>;
+    return (
+      <section className="space-y-4">
+        {backToCatalog}
+        <Panel className="p-5 text-sm text-muted">Loading device…</Panel>
+      </section>
+    );
   }
 
   const isLockout = scan.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT';
@@ -110,9 +59,12 @@ export default function DeviceDetailPage() {
         <HazardLockoutBanner
           brand={scan.brand}
           model={scan.model}
+          deviceId={device.id}
           onAcknowledge={() => setLockoutOpen(false)}
         />
       ) : null}
+
+      {backToCatalog}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -121,55 +73,111 @@ export default function DeviceDetailPage() {
             {device.status}
           </Chip>
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight break-words text-foreground sm:text-3xl">
           {scan.brand} {scan.model}
         </h1>
-        <p className="text-sm text-muted">
-          {scan.estimated_weight_kg.toFixed(1)} kg · $
-          {scan.estimated_total_value_usd.toFixed(2)} estimated salvage
-        </p>
       </div>
 
-      <Panel className="space-y-3 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+      <section className="space-y-3" aria-labelledby="key-figures">
+        <h2 id="key-figures" className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+          Key figures
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Panel className="p-4">
+            <p className="text-xs text-muted">Weight</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+              {scan.estimated_weight_kg.toFixed(1)}
+              <span className="ml-1 text-sm font-medium text-muted">kg</span>
+            </p>
+          </Panel>
+          <Panel className="p-4">
+            <p className="text-xs text-muted">Estimated value</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+              ${scan.estimated_total_value_usd.toFixed(2)}
+            </p>
+          </Panel>
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="salvageable-parts">
+        <h2
+          id="salvageable-parts"
+          className="text-sm font-semibold uppercase tracking-[0.12em] text-muted"
+        >
           Salvageable parts
         </h2>
         {scan.salvageable_parts.length === 0 ? (
           <p className="text-sm text-muted">No DIY-safe parts listed.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-3">
             {scan.salvageable_parts.map((part: SalvageablePart) => (
               <li
                 key={`${part.kind}-${part.label}`}
-                className="flex items-center justify-between gap-3 text-sm"
+                className="grid grid-cols-[minmax(0,1fr)_minmax(8.5rem,11rem)] items-stretch gap-3"
               >
-                <span className="text-foreground">
-                  <Chip size="sm" variant="secondary" className="mr-2">
+                <Panel className="flex min-w-0 items-center gap-3 p-4">
+                  <Chip size="sm" variant="secondary" className="shrink-0">
                     {part.kind}
                   </Chip>
-                  {part.label}
-                </span>
-                <span className="tabular-nums text-muted">
-                  ${part.estimated_value_usd.toFixed(2)}
-                </span>
+                  <p className="min-w-0 text-sm font-medium text-foreground">{part.label}</p>
+                </Panel>
+                <Panel className="p-4">
+                  <p className="text-xs text-muted">Estimated value</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+                    ${part.estimated_value_usd.toFixed(2)}
+                  </p>
+                </Panel>
               </li>
             ))}
           </ul>
         )}
-      </Panel>
+      </section>
 
-      <TeardownSafetyGate scan={scan} />
+      {isLockout ? (
+        <Panel className="space-y-3 p-5">
+          <HazardChip tier={scan.hazard_tier} />
+          <p className="text-sm text-muted">
+            Teardown steps are withheld for this device. Use depot routing instead.
+          </p>
+        </Panel>
+      ) : scan.teardown_steps.length === 0 ? (
+        <p className="text-sm text-muted">No teardown steps returned.</p>
+      ) : (
+        <Panel className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+              Teardown steps
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              {scan.teardown_steps.length}{' '}
+              {scan.teardown_steps.length === 1 ? 'step' : 'steps'}
+            </p>
+          </div>
+          <Link
+            href={`/devices/${device.id}/steps`}
+            className="inline-flex items-center gap-2 text-sm font-medium text-accent"
+          >
+            View steps
+            <ArrowRightIcon className="h-4 w-4" aria-hidden />
+          </Link>
+        </Panel>
+      )}
 
-      <Panel className="flex flex-wrap items-center gap-3 p-5">
-        {isLockout ? (
-          <Button onPress={() => router.push('/depots')}>Route to depot</Button>
-        ) : device.status === 'AVAILABLE' ? (
-          <ClaimButton deviceId={device.id} />
-        ) : null}
-        <Button variant="secondary" onPress={() => router.push('/map')}>
-          View on map
-        </Button>
-      </Panel>
+      {isLockout || device.status === 'AVAILABLE' ? (
+        <Panel className="flex flex-wrap items-center gap-3 p-5">
+          {isLockout ? (
+            <Button
+              onPress={() =>
+                router.push(`/depots?from=lockout&device=${encodeURIComponent(device.id)}`)
+              }
+            >
+              Route to depot
+            </Button>
+          ) : (
+            <ClaimButton deviceId={device.id} />
+          )}
+        </Panel>
+      ) : null}
     </section>
   );
 }

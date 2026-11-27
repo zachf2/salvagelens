@@ -4,7 +4,7 @@ import { LiveScannerDrawer } from '@/components/scan/LiveScannerDrawer';
 
 export default function ScanPage(): ReactNode {
   return (
-    <div className="fixed inset-0 z-30 md:left-0">
+    <div className="app-bleed">
       <LiveScannerDrawer />
     </div>
   );

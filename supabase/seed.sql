@@ -98,7 +98,7 @@ values
   (
     '11111111-1111-4111-8111-111111111111',
     '11111111-1111-4111-8111-111111111111',
-    jsonb_build_object('sub', '11111111-1111-4111-8111-111111111111', 'email', 'robotics@example.edu'),
+    jsonb_build_object('sub', '11111111-1111-4111-8111-111111111111', 'email', 'robotics@example.edu', 'email_verified', true, 'phone_verified', false),
     'email',
     '11111111-1111-4111-8111-111111111111',
     now(),
@@ -108,7 +108,7 @@ values
   (
     '22222222-2222-4222-8222-222222222222',
     '22222222-2222-4222-8222-222222222222',
-    jsonb_build_object('sub', '22222222-2222-4222-8222-222222222222', 'email', 'donor@example.com'),
+    jsonb_build_object('sub', '22222222-2222-4222-8222-222222222222', 'email', 'donor@example.com', 'email_verified', true, 'phone_verified', false),
     'email',
     '22222222-2222-4222-8222-222222222222',
     now(),
@@ -118,7 +118,7 @@ values
   (
     '33333333-3333-4333-8333-333333333333',
     '33333333-3333-4333-8333-333333333333',
-    jsonb_build_object('sub', '33333333-3333-4333-8333-333333333333', 'email', 'harvester@example.com'),
+    jsonb_build_object('sub', '33333333-3333-4333-8333-333333333333', 'email', 'harvester@example.com', 'email_verified', true, 'phone_verified', false),
     'email',
     '33333333-3333-4333-8333-333333333333',
     now(),

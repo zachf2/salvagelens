@@ -6,12 +6,22 @@ import { useRouter } from 'next/navigation';
 type HazardLockoutBannerProps = {
   brand: string;
   model: string;
+  deviceId?: string;
   onAcknowledge?: () => void;
 };
+
+function depotHref(deviceId?: string): string {
+  const params = new URLSearchParams({ from: 'lockout' });
+  if (deviceId) {
+    params.set('device', deviceId);
+  }
+  return `/depots?${params.toString()}`;
+}
 
 export function HazardLockoutBanner({
   brand,
   model,
+  deviceId,
   onAcknowledge,
 }: HazardLockoutBannerProps) {
   const router = useRouter();
@@ -29,7 +39,7 @@ export function HazardLockoutBanner({
       </Chip>
       <h2
         id="lockout-title"
-        className="max-w-lg text-3xl font-semibold tracking-tight text-foreground md:text-4xl"
+        className="max-w-lg text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl"
       >
         Do not open this chassis
       </h2>
@@ -38,7 +48,7 @@ export function HazardLockoutBanner({
         expose as DIY teardown. Route it to a certified e-waste depot.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Button size="lg" onPress={() => router.push('/depots')}>
+        <Button size="lg" onPress={() => router.push(depotHref(deviceId))}>
           Find certified depots
         </Button>
         {onAcknowledge ? (

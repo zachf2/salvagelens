@@ -1,28 +1,42 @@
-import type { ReactNode } from 'react';
+'use client';
 
-import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
-import { SiteHeader } from '@/components/layout/site-header';
+import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+
+import { AppFooter } from '@/components/layout/app-footer';
+import { AppNavbar } from '@/components/layout/app-navbar';
 
 type AppShellProps = {
   children: ReactNode;
-  /** Full-bleed routes (scanner) manage their own chrome padding. */
+  /** Full-bleed routes manage their own chrome padding. */
   fullBleed?: boolean;
 };
 
 export function AppShell({ children, fullBleed = false }: AppShellProps) {
+  const pathname = usePathname();
+  const edgeToEdge = pathname === '/scan' || pathname === '/depots';
+
+  if (pathname === '/') {
+    return (
+      <div className="app-atmosphere min-h-dvh bg-background text-foreground">{children}</div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <div
-        className={
-          fullBleed
-            ? ''
-            : 'app-frame pb-24 pt-6 md:pb-10 md:pt-20'
-        }
-      >
-        {children}
+    <div className="app-atmosphere app-shell min-h-dvh bg-background text-foreground">
+      <AppNavbar />
+      <div className="app-main">
+        <div
+          className={
+            fullBleed || edgeToEdge
+              ? ''
+              : 'mx-auto w-full max-w-app px-4 py-5 sm:px-6 md:px-8 md:py-8'
+          }
+        >
+          {children}
+        </div>
       </div>
-      <MobileTabBar />
+      {edgeToEdge ? null : <AppFooter />}
     </div>
   );
 }

@@ -165,7 +165,7 @@ export function LiveScannerDrawer() {
   }, [frames, router, setLastResult, setUploading, stopCamera]);
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-zinc-950">
+    <div className="relative h-full w-full overflow-hidden bg-zinc-950">
       <video
         ref={videoRef}
         className="absolute inset-0 h-full w-full object-cover"
@@ -178,7 +178,7 @@ export function LiveScannerDrawer() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-black/55" />
 
       {drawerOpen ? (
-        <div className="anim-drawer absolute inset-x-0 bottom-0 z-10 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-6 md:left-1/2 md:max-w-lg md:-translate-x-1/2 md:p-0">
+        <div className="anim-drawer absolute inset-x-0 bottom-0 z-10 max-h-[85%] overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-6 md:left-1/2 md:max-h-none md:max-w-lg md:-translate-x-1/2 md:overflow-visible md:p-0">
           <Surface
             variant="default"
             className="space-y-4 rounded-app border border-border bg-surface p-4 shadow-none"
@@ -249,7 +249,7 @@ export function LiveScannerDrawer() {
           </Surface>
         </div>
       ) : (
-        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
+        <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2">
           <Button onPress={() => setDrawerOpen(true)}>Show controls</Button>
         </div>
       )}
