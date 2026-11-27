@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { AppFooter } from '@/components/layout/app-footer';
 import { createClient } from '@/lib/supabase/client';
 
 function RecycleMark({ className }: { className?: string }) {
@@ -78,11 +79,11 @@ export default function HomePage(): ReactNode {
   }, []);
 
   const label = signedIn ? 'Go to Dashboard' : null;
-  const destination = signedIn ? '/map' : '/login';
+  const destination = signedIn ? '/catalog' : '/login';
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex h-14 items-center justify-between px-6 md:h-16 md:px-10">
+      <header className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6 md:h-16 md:px-10">
         <p className="font-display text-lg font-semibold tracking-tight text-foreground">
           SalvageLens
         </p>
@@ -93,12 +94,12 @@ export default function HomePage(): ReactNode {
         />
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-8 px-6 py-8 md:flex-row md:items-center md:justify-between md:gap-16 md:px-10 md:py-10">
-        <div className="max-w-xl">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-8 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-16 md:px-10 md:py-10">
+        <div className="w-full max-w-xl">
           <p className="text-base font-semibold text-accent md:text-lg">
             Parts worth pulling from discarded electronics.
           </p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-balance text-foreground sm:text-4xl md:text-5xl">
             See salvage before the landfill.
           </h1>
           <p className="mt-4 max-w-md text-base text-muted md:text-lg">
@@ -114,8 +115,9 @@ export default function HomePage(): ReactNode {
           </div>
         </div>
 
-        <RecycleMark className="h-52 w-52 shrink-0 text-accent sm:h-72 sm:w-72 md:h-[22rem] md:w-[22rem]" />
+        <RecycleMark className="h-40 w-40 shrink-0 text-accent min-[420px]:h-52 min-[420px]:w-52 sm:h-72 sm:w-72 md:h-[22rem] md:w-[22rem]" />
       </main>
+      <AppFooter />
     </div>
   );
 }

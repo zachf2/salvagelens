@@ -6,7 +6,7 @@
 @source "../../../node_modules/@heroui/react/dist/**/*.{js,mjs}";
 @source "../node_modules/@heroui/react/dist/**/*.{js,mjs}";
 
-/* SalvageLens — light-only HeroUI theme (accent #5B21B6). No gradients anywhere. */
+/* SalvageLens theme. Accent is the brand violet; the dark set is lifted so it reads on dark surfaces. */
 :root,
 [data-theme="light"],
 .light {
@@ -28,7 +28,6 @@
   --separator: oklch(0.9 0.005 286);
   --focus: var(--accent);
 
-  /* Semantic hazard → HeroUI danger / warning / success */
   --danger: oklch(0.577 0.215 27.32);
   --danger-foreground: oklch(0.985 0 0);
   --warning: oklch(0.666 0.157 58.31);
@@ -40,6 +39,34 @@
   --font-display: var(--font-bricolage), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --content-max: 68rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  --accent: oklch(0.67 0.17 292.76);
+  --accent-foreground: oklch(0.16 0.02 292);
+
+  --background: oklch(0.12 0.005 285.82);
+  --foreground: oklch(0.985 0 0);
+
+  --surface: oklch(0.21 0.006 285.89);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(0.257 0.004 286.14);
+  --surface-tertiary: oklch(0.272 0.002 247.91);
+
+  --muted: oklch(0.705 0.015 286.07);
+  --border: oklch(0.28 0.006 286.03);
+  --separator: oklch(0.25 0.006 286.03);
+  --focus: var(--accent);
+
+  --danger: oklch(0.65 0.2 25);
+  --danger-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.82 0.14 76);
+  --warning-foreground: oklch(0.21 0.006 286);
+  --success: oklch(0.73 0.17 150);
+  --success-foreground: oklch(0.21 0.006 286);
 }
 
 @theme inline {
@@ -64,6 +91,11 @@ html {
   color-scheme: light;
 }
 
+html.dark,
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
   min-height: 100vh;
   background-color: var(--background);
@@ -75,7 +107,7 @@ body {
   font-family: var(--font-display);
 }
 
-/* Dotted grid with a soft edge fade, tuned for the light theme. */
+/* Dotted grid that stays solid until the very edge of the page. */
 .app-atmosphere {
   position: relative;
   isolation: isolate;
@@ -93,39 +125,153 @@ body {
     transparent 0
   );
   background-size: 22px 22px;
-  mask-image: radial-gradient(
-    ellipse 70% 60% at 50% 40%,
-    #000 20%,
-    transparent 75%
-  );
-  -webkit-mask-image: radial-gradient(
-    ellipse 70% 60% at 50% 40%,
-    #000 20%,
-    transparent 75%
-  );
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent),
+    linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent),
+    linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+  -webkit-mask-composite: source-in;
 }
 
 .app-shell {
-  --sidebar-width: 15rem;
+  --navbar-height: 4rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
-.app-shell[data-collapsed='true'] {
-  --sidebar-width: 4rem;
+.app-navbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  background: transparent;
 }
 
-.app-sidebar {
-  width: var(--sidebar-width);
-  transition: width 200ms var(--ease-out);
+.app-bar {
+  display: flex;
+  width: 100%;
+  max-width: var(--max-width-app, 68rem);
+  height: var(--navbar-height);
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.app-navbar .nav-tabs {
+  align-items: center;
+}
+
+.nav-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.nav-tab-none {
+  position: absolute !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.nav-tertiary {
+  --button-bg: transparent;
+  --button-bg-hover: transparent;
+  --button-bg-pressed: transparent;
+  background-color: transparent;
+  color: var(--muted);
+}
+
+.nav-tertiary[aria-current='page'] {
+  color: var(--foreground);
+}
+
+@media (min-width: 640px) {
+  .app-bar {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    overflow: visible;
+    padding-inline: 2rem;
+  }
+
+  .app-bar .nav-actions {
+    justify-self: end;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-bar {
+    height: auto;
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 0.5rem;
+    padding-block: 0.5rem;
+  }
+
+  .app-bar .nav-tabs {
+    order: 3;
+    width: 100%;
+  }
+
+  .app-bar .nav-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
 }
 
 .app-main {
-  padding-left: var(--sidebar-width);
-  transition: padding-left 200ms var(--ease-out);
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  padding-top: var(--navbar-height);
 }
 
 .app-bleed {
-  left: var(--sidebar-width);
-  transition: left 200ms var(--ease-out);
+  position: fixed;
+  top: var(--navbar-height);
+  right: max(0px, calc((100% - var(--max-width-app, 68rem)) / 2));
+  bottom: 0;
+  left: max(0px, calc((100% - var(--max-width-app, 68rem)) / 2));
+  z-index: 30;
+}
+
+.dev-sign-in {
+  border: 0;
+  border-radius: 0 !important;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  opacity: 0.55;
+}
+
+.dev-sign-in:hover,
+.dev-sign-in:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+button,
+.button,
+.tabs__tab {
+  border-radius: 9999px !important;
 }
 
 /* Hard ban: neutralize any gradient utilities if they appear */
@@ -284,17 +430,26 @@ body {
   }
 
   .hover-arrow,
-  .app-sidebar,
+  .app-navbar,
   .app-main,
   .app-bleed {
     transition: none;
   }
 }
 
-/* Leaflet — light chrome */
-.leaflet-container {
-  background: var(--surface-secondary) !important;
+/* Leaflet chrome follows the dark theme. Height is set here so the map cannot collapse to nothing. */
+.catalog-map,
+.catalog-map.leaflet-container {
+  width: 100%;
+  height: min(70dvh, 36rem);
+  min-height: 20rem;
+  background: var(--surface-secondary);
   font-family: var(--font-sans);
+}
+
+.leaflet-container .leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
 }
 
 .leaflet-control-attribution {
@@ -306,4 +461,27 @@ body {
   background: var(--surface) !important;
   color: var(--foreground) !important;
   border-color: var(--border) !important;
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: var(--surface) !important;
+  color: var(--foreground);
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted);
+}
+
+.leaflet-popup-content {
+  max-width: min(16rem, 70vw);
+}
+
+.depot-map,
+.depot-map.leaflet-container {
+  width: 100%;
+  height: 100%;
+  min-height: 12rem;
+  background: var(--surface-secondary);
+  font-family: var(--font-sans);
 }

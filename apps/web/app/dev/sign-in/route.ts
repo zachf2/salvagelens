@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const response = NextResponse.redirect(new URL('/map', request.url), {
+  const response = NextResponse.redirect(new URL('/catalog', request.url), {
     status: 303,
   });
   const cookieStore = await cookies();

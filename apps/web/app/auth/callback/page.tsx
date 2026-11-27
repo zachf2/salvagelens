@@ -11,7 +11,7 @@ function safeNext(value: string | null): string {
   if (value && value.startsWith('/') && !value.startsWith('//')) {
     return value;
   }
-  return '/map';
+  return '/catalog';
 }
 
 export default function AuthCallbackPage() {
@@ -36,7 +36,13 @@ export default function AuthCallbackPage() {
       }
 
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        // Middleware exchanges the code when it can. This is only a fallback
+        // for a request that reached the page with the verifier still stored.
+        const flowId = params.get('sb_flow_id');
+        const { error } = await supabase.auth.exchangeCodeForSession(
+          code,
+          flowId ? { flowId } : undefined,
+        );
         if (error) {
           setFailed(true);
           setMessage(error.message);
