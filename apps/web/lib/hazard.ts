@@ -6,8 +6,11 @@ export const HAZARD_LABEL: Record<HazardTier, string> = {
   SAFE_LOW_VOLTAGE: 'Safe low voltage',
 };
 
-export const HAZARD_CLASS: Record<HazardTier, string> = {
-  HIGH_VOLTAGE_LOCKOUT: 'hazard-lockout',
-  BATTERY_CAUTION: 'hazard-battery',
-  SAFE_LOW_VOLTAGE: 'hazard-safe',
+export const HAZARD_CHIP_COLOR: Record<
+  HazardTier,
+  'danger' | 'warning' | 'success'
+> = {
+  HIGH_VOLTAGE_LOCKOUT: 'danger',
+  BATTERY_CAUTION: 'warning',
+  SAFE_LOW_VOLTAGE: 'success',
 };

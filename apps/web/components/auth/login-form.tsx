@@ -1,10 +1,10 @@
 'use client';
 
+import { Button, Input, Label, TextField } from '@heroui/react';
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
-import { Button } from '@/components/ui/button';
-import { Island } from '@/components/ui/island';
+import { Panel } from '@/components/ui/panel';
 import { createClient } from '@/lib/supabase/client';
 
 export function LoginForm() {
@@ -44,35 +44,40 @@ export function LoginForm() {
   return (
     <section className="mx-auto max-w-md space-y-6 pt-4">
       <div>
-        <p className="text-sm font-semibold tracking-[0.08em] text-ink">
+        <p className="text-sm font-semibold tracking-[0.08em] text-accent">
           SalvageLens
         </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
           Sign in
         </h1>
-        <p className="mt-2 text-sm text-ink-muted">
+        <p className="mt-2 text-sm text-muted">
           We email a magic link — no password.
         </p>
       </div>
 
-      <Island className="p-5">
+      <Panel className="p-5" variant="secondary">
         <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
-          <label className="block space-y-2 text-sm">
-            <span className="text-ink-secondary">Email</span>
-            <input
-              type="email"
-              required
+          <TextField
+            name="email"
+            type="email"
+            isRequired
+            fullWidth
+            value={email}
+            onChange={setEmail}
+            variant="secondary"
+          >
+            <Label>Email</Label>
+            <Input
               autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="h-11 w-full rounded-xl border border-island-border bg-black/30 px-3 text-ink outline-none ring-accent focus:ring-2"
               placeholder="you@example.com"
+              className="w-full"
             />
-          </label>
+          </TextField>
           <Button
             type="submit"
-            className="w-full"
-            disabled={status === 'sending' || status === 'sent'}
+            fullWidth
+            isDisabled={status === 'sending' || status === 'sent'}
+            isPending={status === 'sending'}
           >
             {status === 'sending'
               ? 'Sending…'
@@ -85,15 +90,15 @@ export function LoginForm() {
           <p
             className={
               status === 'error'
-                ? 'mt-4 text-sm text-hazard-lockout'
-                : 'mt-4 text-sm text-ink-muted'
+                ? 'mt-4 text-sm text-danger'
+                : 'mt-4 text-sm text-muted'
             }
             role="status"
           >
             {message}
           </p>
         ) : null}
-      </Island>
+      </Panel>
     </section>
   );
 }

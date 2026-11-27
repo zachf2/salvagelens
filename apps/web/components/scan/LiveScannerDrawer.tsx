@@ -1,11 +1,10 @@
 'use client';
 
+import { Button, Surface } from '@heroui/react';
 import { VisionScanRequestSchema } from '@salvagelens/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Island } from '@/components/ui/island';
 import { postVisionScan } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { useScannerStore } from '@/stores/scanner-store';
@@ -166,7 +165,7 @@ export function LiveScannerDrawer() {
   }, [frames, router, setLastResult, setUploading, stopCamera]);
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-black">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-zinc-950">
       <video
         ref={videoRef}
         className="absolute inset-0 h-full w-full object-cover"
@@ -174,38 +173,46 @@ export function LiveScannerDrawer() {
         muted
         autoPlay
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/40" />
+      {/* Solid overlays only — no gradients */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-black/50" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-black/55" />
 
       {drawerOpen ? (
         <div className="anim-drawer absolute inset-x-0 bottom-0 z-10 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-6 md:left-1/2 md:max-w-lg md:-translate-x-1/2 md:p-0">
-          <Island className="space-y-4 p-4">
+          <Surface
+            variant="default"
+            className="space-y-4 rounded-app border border-border bg-surface p-4 shadow-none"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
                   Live scanner
                 </p>
-                <h1 className="mt-1 text-xl font-semibold tracking-tight text-ink">
+                <h1 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
                   Frame the open chassis
                 </h1>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setDrawerOpen(false)}
+                onPress={() => setDrawerOpen(false)}
               >
                 Hide
               </Button>
             </div>
 
             {cameraError ? (
-              <p className="text-sm text-ink-muted">{cameraError}</p>
+              <p className="text-sm text-muted">{cameraError}</p>
             ) : null}
 
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void captureFrame()} disabled={uploading}>
+              <Button
+                onPress={() => void captureFrame()}
+                isDisabled={uploading}
+              >
                 Capture frame ({frames.length}/{MAX_FRAMES})
               </Button>
-              <label className="inline-flex h-11 cursor-pointer items-center rounded-xl border border-island-border bg-white/5 px-4 text-sm font-medium text-ink hover:bg-white/10">
+              <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-border bg-surface-secondary px-4 text-sm font-medium text-foreground hover:bg-surface-tertiary">
                 Upload photos
                 <input
                   type="file"
@@ -217,32 +224,33 @@ export function LiveScannerDrawer() {
               </label>
               <Button
                 variant="secondary"
-                onClick={() => setFrames([])}
-                disabled={frames.length === 0 || uploading}
+                onPress={() => setFrames([])}
+                isDisabled={frames.length === 0 || uploading}
               >
                 Clear
               </Button>
             </div>
 
             <Button
-              className="w-full"
+              fullWidth
               size="lg"
-              onClick={() => void submitScan()}
-              disabled={uploading || frames.length === 0}
+              onPress={() => void submitScan()}
+              isDisabled={uploading || frames.length === 0}
+              isPending={uploading}
             >
               {uploading ? 'Analyzing…' : 'Analyze salvage'}
             </Button>
 
             {error ? (
-              <p className="text-sm text-hazard-lockout" role="alert">
+              <p className="text-sm text-danger" role="alert">
                 {error}
               </p>
             ) : null}
-          </Island>
+          </Surface>
         </div>
       ) : (
         <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
-          <Button onClick={() => setDrawerOpen(true)}>Show controls</Button>
+          <Button onPress={() => setDrawerOpen(true)}>Show controls</Button>
         </div>
       )}
     </div>

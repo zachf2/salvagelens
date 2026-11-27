@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { BottomDock } from '@/components/layout/bottom-dock';
-import { TopBar } from '@/components/layout/top-bar';
+import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
+import { SiteHeader } from '@/components/layout/site-header';
 
 type AppShellProps = {
   children: ReactNode;
@@ -11,18 +11,18 @@ type AppShellProps = {
 
 export function AppShell({ children, fullBleed = false }: AppShellProps) {
   return (
-    <div className="app-atmosphere min-h-screen">
-      <TopBar />
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
       <div
         className={
           fullBleed
             ? ''
-            : 'mx-auto max-w-app px-4 pb-28 pt-6 md:pb-10 md:pt-24'
+            : 'app-frame pb-24 pt-6 md:pb-10 md:pt-20'
         }
       >
         {children}
       </div>
-      <BottomDock />
+      <MobileTabBar />
     </div>
   );
 }

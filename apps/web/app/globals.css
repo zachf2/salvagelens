@@ -1,121 +1,104 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "@heroui/styles";
 
-:root {
-  --page-base: #0a0a0b;
-  --island: rgba(22, 22, 26, 0.72);
-  --island-border: rgba(255, 255, 255, 0.08);
-  --island-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --accent: #5b21b6;
-  --accent-hover: #6d28d9;
-  --accent-soft: rgba(91, 33, 182, 0.22);
-  --ink: #ececf1;
-  --ink-secondary: #c4c4ce;
-  --ink-muted: #8b8b98;
-  --hazard-lockout: #dc2626;
-  --hazard-battery: #d97706;
-  --hazard-safe: #16a34a;
-  --radius-island: 16px;
-  --content-max: 1080px;
+/* Relative to this file (apps/web/app) */
+@source "../**/*.{ts,tsx}";
+@source "../../../node_modules/@heroui/react/dist/**/*.{js,mjs}";
+@source "../node_modules/@heroui/react/dist/**/*.{js,mjs}";
+
+/* SalvageLens — light-only HeroUI theme (accent #5B21B6). No gradients anywhere. */
+:root,
+[data-theme="light"],
+.light {
+  color-scheme: light;
+
+  --accent: oklch(0.432 0.2106 292.76);
+  --accent-foreground: oklch(0.985 0 0);
+
+  --background: oklch(0.985 0.001 263);
+  --foreground: oklch(0.21 0.006 286);
+
+  --surface: oklch(1 0 0);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(0.97 0.002 263);
+  --surface-tertiary: oklch(0.945 0.004 263);
+
+  --muted: oklch(0.55 0.014 286);
+  --border: oklch(0.9 0.005 286);
+  --separator: oklch(0.9 0.005 286);
+  --focus: var(--accent);
+
+  /* Semantic hazard → HeroUI danger / warning / success */
+  --danger: oklch(0.577 0.215 27.32);
+  --danger-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.666 0.157 58.31);
+  --warning-foreground: oklch(0.21 0.006 286);
+  --success: oklch(0.627 0.17 149.23);
+  --success-foreground: oklch(0.985 0 0);
+
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --content-max: 68rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --font-sans: 'Barlow', ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --radius-app: 0.75rem;
+  --max-width-app: 68rem;
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   min-height: 100vh;
-  background-color: var(--page-base);
-  color: var(--ink);
+  background-color: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
 }
 
-/* Dotted grid with radial edge fade */
-.app-atmosphere {
-  position: relative;
-  isolation: isolate;
-}
-
-.app-atmosphere::before {
-  content: '';
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    rgba(255, 255, 255, 0.09) 1px,
-    transparent 0
-  );
-  background-size: 22px 22px;
-  mask-image: radial-gradient(
-    ellipse 70% 60% at 50% 40%,
-    #000 20%,
-    transparent 75%
-  );
-  -webkit-mask-image: radial-gradient(
-    ellipse 70% 60% at 50% 40%,
-    #000 20%,
-    transparent 75%
-  );
-}
-
-.app-atmosphere::after {
-  content: '';
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: -3;
-  background:
-    radial-gradient(ellipse 55% 40% at 50% 0%, rgba(91, 33, 182, 0.14), transparent 60%),
-    radial-gradient(ellipse 40% 30% at 85% 80%, rgba(91, 33, 182, 0.08), transparent 50%),
-    var(--page-base);
+/* Hard ban: neutralize any gradient utilities if they appear */
+.bg-gradient-to-t,
+.bg-gradient-to-b,
+.bg-gradient-to-r,
+.bg-gradient-to-l,
+.bg-gradient-to-br,
+.bg-gradient-to-tl,
+.bg-gradient-to-tr,
+.bg-gradient-to-bl,
+.bg-linear-to-t,
+.bg-linear-to-b,
+.bg-linear-to-r,
+.bg-linear-to-l,
+.bg-linear-to-br,
+.bg-linear-to-tl,
+.bg-linear-to-tr,
+.bg-linear-to-bl,
+.from-accent,
+.via-accent,
+.to-accent {
+  background-image: none !important;
 }
 
 @layer components {
-  .island {
-    border-radius: var(--radius-island);
-    background: var(--island);
-    border: 1px solid var(--island-border);
-    box-shadow: var(--island-shadow);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-  }
-
-  .tag-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    border-radius: 9999px;
-    padding: 0.2rem 0.65rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-  }
-
-  .hazard-lockout {
-    color: #fecaca;
-    background: rgba(220, 38, 38, 0.18);
-    border: 1px solid rgba(220, 38, 38, 0.35);
-  }
-
-  .hazard-battery {
-    color: #fde68a;
-    background: rgba(217, 119, 6, 0.18);
-    border: 1px solid rgba(217, 119, 6, 0.35);
-  }
-
-  .hazard-safe {
-    color: #bbf7d0;
-    background: rgba(22, 163, 74, 0.18);
-    border: 1px solid rgba(22, 163, 74, 0.35);
+  .app-frame {
+    @apply mx-auto w-full max-w-app px-4;
   }
 }
 
-/* Route slide transitions */
+/* Route + micro-motion (ease-out; reduced-motion safe) */
 .route-slide {
   animation: route-slide-in 280ms var(--ease-out) both;
 }
@@ -123,7 +106,7 @@ body {
 @keyframes route-slide-in {
   from {
     opacity: 0;
-    transform: translateX(18px);
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
@@ -134,7 +117,7 @@ body {
 @keyframes drawer-up {
   from {
     opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -167,11 +150,11 @@ body {
 @keyframes claim-reveal {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -180,7 +163,7 @@ body {
     transform: scale(1);
   }
   40% {
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
   100% {
     transform: scale(1);
@@ -223,19 +206,19 @@ body {
   }
 }
 
-/* Leaflet dark chrome */
+/* Leaflet — light chrome */
 .leaflet-container {
-  background: #0e0e12 !important;
+  background: var(--surface-secondary) !important;
   font-family: var(--font-sans);
 }
 
 .leaflet-control-attribution {
-  background: rgba(10, 10, 11, 0.7) !important;
-  color: var(--ink-muted) !important;
+  background: color-mix(in oklch, var(--surface) 92%, transparent) !important;
+  color: var(--muted) !important;
 }
 
 .leaflet-control-zoom a {
-  background: rgba(22, 22, 26, 0.9) !important;
-  color: var(--ink) !important;
-  border-color: var(--island-border) !important;
+  background: var(--surface) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border) !important;
 }

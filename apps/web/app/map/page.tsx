@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 
-import { Island } from '@/components/ui/island';
+import { Panel } from '@/components/ui/panel';
 
 const HarvesterMapFeed = dynamic(
   () =>
@@ -11,7 +11,7 @@ const HarvesterMapFeed = dynamic(
   {
     ssr: false,
     loading: () => (
-      <Island className="p-5 text-sm text-ink-muted">Loading map…</Island>
+      <Panel className="p-5 text-sm text-muted">Loading map…</Panel>
     ),
   },
 );

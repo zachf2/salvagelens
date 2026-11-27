@@ -1,22 +1,25 @@
 'use client';
 
-import { DeviceScanSchema } from '@salvagelens/shared';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { Button, Chip } from '@heroui/react';
+import {
+  DeviceScanSchema,
+  type SalvageablePart,
+} from '@salvagelens/shared';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
 import { HazardLockoutBanner } from '@/components/scan/HazardLockoutBanner';
 import { TeardownSafetyGate } from '@/components/scan/TeardownSafetyGate';
-import { Island } from '@/components/ui/island';
+import { HazardChip } from '@/components/ui/hazard-chip';
+import { Panel } from '@/components/ui/panel';
 import { normalizeDevice, type DeviceRow } from '@/lib/devices';
-import { HAZARD_CLASS, HAZARD_LABEL } from '@/lib/hazard';
 import { createClient } from '@/lib/supabase/client';
 import { useScannerStore } from '@/stores/scanner-store';
-import { cn } from '@/lib/cn';
 
 export default function DeviceDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const deviceId = params.id;
   const lastResult = useScannerStore((s) => s.lastResult);
   const [device, setDevice] = useState<DeviceRow | null>(null);
@@ -89,14 +92,14 @@ export default function DeviceDetailPage() {
 
   if (error) {
     return (
-      <Island className="p-5 text-sm text-hazard-lockout" role="alert">
+      <Panel className="p-5 text-sm text-danger" role="alert">
         {error}
-      </Island>
+      </Panel>
     );
   }
 
   if (!device || !scan) {
-    return <Island className="p-5 text-sm text-ink-muted">Loading device…</Island>;
+    return <Panel className="p-5 text-sm text-muted">Loading device…</Panel>;
   }
 
   const isLockout = scan.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT';
@@ -113,70 +116,60 @@ export default function DeviceDetailPage() {
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={cn('tag-pill', HAZARD_CLASS[scan.hazard_tier])}>
-            {HAZARD_LABEL[scan.hazard_tier]}
-          </span>
-          <span className="tag-pill border border-island-border bg-white/5 text-ink-secondary">
+          <HazardChip tier={scan.hazard_tier} />
+          <Chip size="sm" variant="secondary">
             {device.status}
-          </span>
+          </Chip>
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground">
           {scan.brand} {scan.model}
         </h1>
-        <p className="text-sm text-ink-muted">
+        <p className="text-sm text-muted">
           {scan.estimated_weight_kg.toFixed(1)} kg · $
           {scan.estimated_total_value_usd.toFixed(2)} estimated salvage
         </p>
       </div>
 
-      <Island className="space-y-3 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-ink-muted">
+      <Panel className="space-y-3 p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
           Salvageable parts
         </h2>
         {scan.salvageable_parts.length === 0 ? (
-          <p className="text-sm text-ink-muted">No DIY-safe parts listed.</p>
+          <p className="text-sm text-muted">No DIY-safe parts listed.</p>
         ) : (
           <ul className="space-y-2">
-            {scan.salvageable_parts.map((part) => (
+            {scan.salvageable_parts.map((part: SalvageablePart) => (
               <li
                 key={`${part.kind}-${part.label}`}
                 className="flex items-center justify-between gap-3 text-sm"
               >
-                <span className="text-ink">
-                  <span className="tag-pill mr-2 border border-island-border bg-white/5 text-ink-secondary">
+                <span className="text-foreground">
+                  <Chip size="sm" variant="secondary" className="mr-2">
                     {part.kind}
-                  </span>
+                  </Chip>
                   {part.label}
                 </span>
-                <span className="tabular-nums text-ink-muted">
-                  ${(part.estimated_value_usd).toFixed(2)}
+                <span className="tabular-nums text-muted">
+                  ${part.estimated_value_usd.toFixed(2)}
                 </span>
               </li>
             ))}
           </ul>
         )}
-      </Island>
+      </Panel>
 
       <TeardownSafetyGate scan={scan} />
 
-      <Island className="flex flex-wrap items-center gap-3 p-5">
+      <Panel className="flex flex-wrap items-center gap-3 p-5">
         {isLockout ? (
-          <Link
-            href="/depots"
-            className="inline-flex h-11 items-center rounded-xl bg-accent px-4 text-sm font-medium text-ink hover:bg-accent-hover"
-          >
-            Route to depot
-          </Link>
+          <Button onPress={() => router.push('/depots')}>Route to depot</Button>
         ) : device.status === 'AVAILABLE' ? (
           <ClaimButton deviceId={device.id} />
         ) : null}
-        <Link
-          href="/map"
-          className="inline-flex h-11 items-center rounded-xl border border-island-border bg-white/5 px-4 text-sm font-medium text-ink hover:bg-white/10"
-        >
+        <Button variant="secondary" onPress={() => router.push('/map')}>
           View on map
-        </Link>
-      </Island>
+        </Button>
+      </Panel>
     </section>
   );
 }

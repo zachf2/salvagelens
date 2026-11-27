@@ -1,8 +1,8 @@
 'use client';
 
+import { Button } from '@heroui/react';
 import { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { postPushSubscribe } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 
@@ -80,9 +80,10 @@ export function EnablePushButton() {
     <div className="space-y-2">
       <Button
         className={status === 'success' ? 'anim-push-success' : undefined}
-        onClick={() => void enablePush()}
-        disabled={status === 'loading' || status === 'success'}
-        variant={status === 'success' ? 'secondary' : 'primary'}
+        onPress={() => void enablePush()}
+        isDisabled={status === 'loading' || status === 'success'}
+        isPending={status === 'loading'}
+        variant={status === 'success' ? 'secondary' : undefined}
       >
         {status === 'loading'
           ? 'Enabling…'
@@ -93,9 +94,7 @@ export function EnablePushButton() {
       {message ? (
         <p
           className={
-            status === 'error'
-              ? 'text-sm text-hazard-lockout'
-              : 'text-sm text-ink-muted'
+            status === 'error' ? 'text-sm text-danger' : 'text-sm text-muted'
           }
           role="status"
         >

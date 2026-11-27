@@ -1,8 +1,9 @@
 'use client';
 
+import { Chip, Table } from '@heroui/react';
 import { useEffect, useState } from 'react';
 
-import { Island } from '@/components/ui/island';
+import { Panel } from '@/components/ui/panel';
 import { getImpactLeaderboard, type LeaderboardEntry } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 
@@ -48,61 +49,60 @@ export function ImpactLeaderboard() {
   }, []);
 
   return (
-    <Island className="overflow-hidden p-0">
-      <div className="border-b border-island-border px-5 py-4">
-        <h2 className="text-lg font-semibold tracking-tight text-ink">
+    <Panel className="overflow-hidden p-0">
+      <div className="border-b border-border px-5 py-4">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Diverted impact
         </h2>
-        <p className="mt-1 text-sm text-ink-muted">
+        <p className="mt-1 text-sm text-muted">
           Kilograms and value recovered through completed handoffs.
         </p>
       </div>
 
       {loading ? (
-        <p className="px-5 py-8 text-sm text-ink-muted">Loading…</p>
+        <p className="px-5 py-8 text-sm text-muted">Loading…</p>
       ) : error ? (
-        <p className="px-5 py-8 text-sm text-hazard-lockout" role="alert">
+        <p className="px-5 py-8 text-sm text-danger" role="alert">
           {error}
         </p>
       ) : entries.length === 0 ? (
-        <p className="px-5 py-8 text-sm text-ink-muted">
+        <p className="px-5 py-8 text-sm text-muted">
           No impact events yet. Complete a handoff to appear here.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[28rem] border-collapse text-left">
-            <thead>
-              <tr className="text-xs uppercase tracking-[0.12em] text-ink-muted">
-                <th className="px-5 py-3 font-medium">Entity</th>
-                <th className="px-5 py-3 font-medium">Kind</th>
-                <th className="px-5 py-3 font-medium">kg</th>
-                <th className="px-5 py-3 font-medium">USD</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr
-                  key={`${entry.kind}-${entry.key}`}
-                  className="border-t border-island-border/80"
-                >
-                  <td className="px-5 py-4 text-sm text-ink">{entry.key}</td>
-                  <td className="px-5 py-4">
-                    <span className="tag-pill border border-island-border bg-white/5 text-ink-secondary">
-                      {entry.kind}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-sm tabular-nums text-ink-secondary">
-                    {entry.kg_diverted.toFixed(1)}
-                  </td>
-                  <td className="px-5 py-4 text-sm tabular-nums text-ink-secondary">
-                    ${entry.value_saved_usd.toFixed(2)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table variant="secondary">
+          <Table.ScrollContainer>
+            <Table.Content aria-label="Impact leaderboard" className="min-w-[28rem]">
+              <Table.Header>
+                <Table.Column isRowHeader>Entity</Table.Column>
+                <Table.Column>Kind</Table.Column>
+                <Table.Column>kg</Table.Column>
+                <Table.Column>USD</Table.Column>
+              </Table.Header>
+              <Table.Body>
+                {entries.map((entry) => (
+                  <Table.Row key={`${entry.kind}-${entry.key}`} id={`${entry.kind}-${entry.key}`}>
+                    <Table.Cell>{entry.key}</Table.Cell>
+                    <Table.Cell>
+                      <Chip size="sm" variant="secondary">
+                        {entry.kind}
+                      </Chip>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="tabular-nums">{entry.kg_diverted.toFixed(1)}</span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <span className="tabular-nums">
+                        ${entry.value_saved_usd.toFixed(2)}
+                      </span>
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table.Content>
+          </Table.ScrollContainer>
+        </Table>
       )}
-    </Island>
+    </Panel>
   );
 }
