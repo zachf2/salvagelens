@@ -11,6 +11,13 @@ import { useScannerStore } from '@/stores/scanner-store';
 
 const MAX_FRAMES = 4;
 
+const ANALYZE_STEPS = [
+  'Sending frames…',
+  'Identifying chassis with Gemini…',
+  'Checking hazard gate…',
+  'Saving your device…',
+] as const;
+
 async function blobToBase64(blob: Blob): Promise<string> {
   const buffer = await blob.arrayBuffer();
   let binary = '';
@@ -25,9 +32,12 @@ export function LiveScannerDrawer() {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const analyzeStartedAt = useRef<number | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [statusIndex, setStatusIndex] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
 
   const frames = useScannerStore((s) => s.frames);
   const uploading = useScannerStore((s) => s.uploading);
@@ -77,6 +87,34 @@ export function LiveScannerDrawer() {
       stopCamera();
     };
   }, [stopCamera]);
+
+  useEffect(() => {
+    if (!uploading) {
+      analyzeStartedAt.current = null;
+      setStatusIndex(0);
+      setElapsedSec(0);
+      return;
+    }
+
+    analyzeStartedAt.current = Date.now();
+    setStatusIndex(0);
+    setElapsedSec(0);
+    setDrawerOpen(true);
+
+    const tick = window.setInterval(() => {
+      const started = analyzeStartedAt.current;
+      if (!started) {
+        return;
+      }
+      const seconds = Math.floor((Date.now() - started) / 1000);
+      setElapsedSec(seconds);
+      setStatusIndex(Math.min(ANALYZE_STEPS.length - 1, Math.floor(seconds / 4)));
+    }, 500);
+
+    return () => {
+      window.clearInterval(tick);
+    };
+  }, [uploading]);
 
   const captureFrame = useCallback(async () => {
     const video = videoRef.current;
@@ -155,6 +193,7 @@ export function LiveScannerDrawer() {
     try {
       const result = await postVisionScan(token, body);
       setLastResult(result);
+      setFrames([]);
       stopCamera();
       router.push(`/devices/${result.device_id}`);
     } catch (err) {
@@ -162,7 +201,9 @@ export function LiveScannerDrawer() {
     } finally {
       setUploading(false);
     }
-  }, [frames, router, setLastResult, setUploading, stopCamera]);
+  }, [frames, router, setFrames, setLastResult, setUploading, stopCamera]);
+
+  const statusLabel = ANALYZE_STEPS[statusIndex] ?? ANALYZE_STEPS[0];
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-zinc-950">
@@ -176,6 +217,33 @@ export function LiveScannerDrawer() {
       {/* Solid overlays only — no gradients */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-black/50" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-black/55" />
+
+      {uploading ? (
+        <div
+          className="absolute inset-0 z-[5] flex items-center justify-center bg-black/45 p-4"
+          role="status"
+          aria-live="polite"
+        >
+          <Surface
+            variant="default"
+            className="w-full max-w-sm space-y-3 rounded-app border border-border bg-surface p-5 shadow-none"
+          >
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
+              Analyzing
+            </p>
+            <p className="text-lg font-semibold tracking-tight text-foreground">
+              {statusLabel}
+            </p>
+            <p className="text-sm text-muted">
+              Vision can take a bit. Your listing is saved as soon as analysis
+              finishes — keep this screen open.
+            </p>
+            <p className="text-sm tabular-nums text-foreground">
+              {elapsedSec}s elapsed
+            </p>
+          </Surface>
+        </div>
+      ) : null}
 
       {drawerOpen ? (
         <div className="anim-drawer absolute inset-x-0 bottom-0 z-10 max-h-[85%] overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-6 md:left-1/2 md:max-h-none md:max-w-lg md:-translate-x-1/2 md:overflow-visible md:p-0">
@@ -196,6 +264,7 @@ export function LiveScannerDrawer() {
                 variant="ghost"
                 size="sm"
                 onPress={() => setDrawerOpen(false)}
+                isDisabled={uploading}
               >
                 Hide
               </Button>
@@ -219,6 +288,7 @@ export function LiveScannerDrawer() {
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   className="hidden"
+                  disabled={uploading}
                   onChange={(event) => void onFileChange(event)}
                 />
               </label>
@@ -250,7 +320,9 @@ export function LiveScannerDrawer() {
         </div>
       ) : (
         <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2">
-          <Button onPress={() => setDrawerOpen(true)}>Show controls</Button>
+          <Button onPress={() => setDrawerOpen(true)} isDisabled={uploading}>
+            Show controls
+          </Button>
         </div>
       )}
     </div>
