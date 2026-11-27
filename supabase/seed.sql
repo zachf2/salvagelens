@@ -638,7 +638,7 @@ where device_id in (
 insert into public.inferred_parts (
   device_id, kind, label, salvage_probability, estimated_value_usd, embedding
 )
-select v.device_id, v.kind::public.salvage_part_kind, v.label, v.prob, v.val,
+select v.device_id::uuid, v.kind::public.salvage_part_kind, v.label, v.prob, v.val,
   coalesce(
     (select ip.embedding from public.inferred_parts ip where ip.kind = v.kind::public.salvage_part_kind limit 1),
     (select ip.embedding from public.inferred_parts ip limit 1)
