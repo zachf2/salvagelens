@@ -3,12 +3,46 @@
 Hosted Supabase is the source of truth. CLI (`supabase link` / `db push`) applies
 `migrations/`; `seed.sql` runs on `db reset --linked` (destructive).
 
+Default hosted project ref: `suwccopftcgduwlsqtkq` (override with `SUPABASE_PROJECT_REF`).
+
+Geography: **Greater Sudbury, Ontario**. Seed targets **5 devices per demo user**
+(exactly **1** `HIGH_VOLTAGE_LOCKOUT` each; lockouts stay inventory-only). Depots are
+real municipal / known Sudbury disposal sites.
+
 | Path | Purpose |
 |------|---------|
 | `migrations/20261124120000_init.sql` | extensions, enums, tables, HNSW/GIST, CHECK, RPCs, RLS, Realtime, storage |
 | `migrations/20261127120000_real_app_product_lock.sql` | `devices.image_url`, catalog RLS (no public lockouts), withdraw/depot RPCs, `device-images` bucket |
-| `seed.sql` | wishlists, catalog + inventory devices (with images), depots, demo auth users |
+| `migrations/20261127123000_impact_leaderboard.sql` | impact / leaderboard |
+| `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
+
+## Refresh hosted seed (Zach)
+
+Needs a personal access token from [Supabase Account → Access Tokens](https://supabase.com/dashboard/account/tokens)
+(`sbp_…`). Do **not** commit the token.
+
+```bash
+# Seed only (idempotent upserts + depot replace-by-name):
+SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-seed-hosted.mjs
+
+# Or seed after real-app migration:
+SUPABASE_ACCESS_TOKEN=sbp_... APPLY_SEED=1 node scripts/apply-real-app-migration.mjs
+
+# Full migration + seed via Management API:
+SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-hosted-via-mgmt-api.mjs
+```
+
+CLI alternative (destructive reset of linked DB):
+
+```bash
+npx supabase link --project-ref suwccopftcgduwlsqtkq
+npx supabase db reset --linked
+```
+
+Or paste `supabase/seed.sql` into Dashboard → SQL Editor and run.
+
+## Migrations
 
 If the web app errors with `column devices.image_url does not exist`, the real-app migration is not on hosted yet. Apply with:
 
@@ -16,7 +50,6 @@ If the web app errors with `column devices.image_url does not exist`, the real-a
 npx supabase db push
 # or:
 SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-real-app-migration.mjs
-# optional reseed: APPLY_SEED=1 …
 ```
 
 Or run in Dashboard → SQL:
@@ -33,6 +66,7 @@ Regenerate seed vectors:
 ```bash
 node scripts/gen-seed-embeddings.mjs
 # uses GOOGLE_GENERATIVE_AI_API_KEY or apps/api/.env
+# Note: generator emits the base seed; keep/merge the Sudbury 5-per-user enrichment in seed.sql.
 ```
 
 Probe dims:
@@ -44,6 +78,6 @@ node scripts/probe-embed-dims.mjs
 Link + push:
 
 ```bash
-npx supabase link --project-ref <PROJECT_REF>
+npx supabase link --project-ref suwccopftcgduwlsqtkq
 npx supabase db push
 ```
