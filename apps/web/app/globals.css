@@ -162,6 +162,13 @@ body {
   padding-inline: 1rem;
 }
 
+.nav-tabs-slot {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
 .app-navbar .nav-tabs {
   align-items: center;
 }
@@ -204,14 +211,8 @@ body {
 
 @media (min-width: 768px) {
   .app-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     overflow: visible;
     padding-inline: 2rem;
-  }
-
-  .app-bar .nav-actions {
-    justify-self: end;
   }
 }
 
@@ -224,9 +225,11 @@ body {
     padding-block: 0.5rem;
   }
 
-  .app-bar .nav-tabs {
+  .nav-tabs-slot {
     order: 3;
-    width: 100%;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
   }
 
   .app-bar .nav-actions {

@@ -4,13 +4,11 @@ import {
   BuildingStorefrontIcon,
   ChartBarIcon,
   ClipboardDocumentListIcon,
-  Cog6ToothIcon,
   CubeIcon,
   Squares2X2Icon,
-  UserCircleIcon,
   ViewfinderCircleIcon,
 } from '@heroicons/react/24/outline';
-import { Button, Tabs, Tooltip } from '@heroui/react';
+import { Button, Tabs } from '@heroui/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ComponentType, type SVGProps } from 'react';
@@ -25,8 +23,6 @@ const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/impact': ChartBarIcon,
   '/claims': ClipboardDocumentListIcon,
   '/depots': BuildingStorefrontIcon,
-  '/account': UserCircleIcon,
-  '/settings': Cog6ToothIcon,
 };
 
 // HeroUI Tabs always tries to select a tab when selectedKey is null, and that
@@ -66,8 +62,9 @@ export function AppNavbar() {
         SalvageLens
       </Link>
 
+      <div className="nav-tabs-slot">
       <Tabs
-        className="nav-tabs w-auto shrink-0"
+        className="nav-tabs w-auto"
         selectedKey={selected}
       >
         <Tabs.ListContainer>
@@ -96,29 +93,12 @@ export function AppNavbar() {
           </Tabs.List>
         </Tabs.ListContainer>
       </Tabs>
+      </div>
 
       <div className="nav-actions flex shrink-0 items-center gap-2">
         {SECONDARY_NAV.map((item) => {
           const Icon = ICONS[item.href];
           const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          if ((item.href === '/settings' || item.href === '/account') && Icon) {
-            return (
-              <Tooltip key={item.href} delay={400}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="tertiary"
-                  className="nav-tertiary"
-                  aria-label={item.label}
-                  aria-current={current ? 'page' : undefined}
-                  onPress={() => router.push(item.href)}
-                >
-                  <Icon aria-hidden />
-                </Button>
-                <Tooltip.Content>{item.label}</Tooltip.Content>
-              </Tooltip>
-            );
-          }
           return (
             <Button
               key={item.href}
@@ -129,7 +109,7 @@ export function AppNavbar() {
               onPress={() => router.push(item.href)}
             >
               {Icon ? <Icon aria-hidden /> : null}
-              <span className="hidden sm:inline">{item.label}</span>
+              {item.label}
             </Button>
           );
         })}

@@ -158,14 +158,6 @@ export default function AccountPage() {
         </p>
         <EnablePushButton />
       </Panel>
-
-      <p className="text-sm text-muted">
-        Theme and push also live under{' '}
-        <Link href="/settings" className="text-accent">
-          Settings
-        </Link>
-        .
-      </p>
     </section>
   );
 }

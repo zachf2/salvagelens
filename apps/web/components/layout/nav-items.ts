@@ -6,8 +6,6 @@ export const MAIN_NAV = [
 ] as const;
 
 export const SECONDARY_NAV = [
-  { href: '/claims', label: 'Claims' },
   { href: '/depots', label: 'Depots' },
-  { href: '/account', label: 'Account' },
-  { href: '/settings', label: 'Settings' },
+  { href: '/claims', label: 'Claims' },
 ] as const;
