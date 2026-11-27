@@ -54,11 +54,15 @@ export class VisionService {
       ifixit_guide_url: ifixitUrl,
     };
 
+    // Persist device + photo first, then return so the client can navigate.
+    // Embeddings / parts / wishlist matching run in the background — previously
+    // sequential Gemini embeds blocked the HTTP response long enough that the
+    // UI never got device_id even though the row was already inserted.
     const deviceId = await this.persistScan(user.id, gated, request);
 
-    void this.matching.matchAndNotify(deviceId).catch((err: unknown) => {
+    void this.finalizeScanAsync(deviceId, gated).catch((err: unknown) => {
       this.logger.error(
-        `matchAndNotify failed for ${deviceId}: ${err instanceof Error ? err.message : 'unknown'}`,
+        `finalizeScanAsync failed for ${deviceId}: ${err instanceof Error ? err.message : 'unknown'}`,
       );
     });
 
@@ -192,33 +196,49 @@ export class VisionService {
       }
     }
 
-    if (scan.salvageable_parts.length > 0) {
-      const partRows = [];
-      for (const part of scan.salvageable_parts) {
-        const embedding = await this.embeddings.embedText(part.label);
-        partRows.push({
-          device_id: device.id,
-          kind: part.kind,
-          label: part.label,
-          salvage_probability: part.salvage_probability,
-          estimated_value_usd: part.estimated_value_usd,
-          embedding,
-        });
-      }
+    return device.id;
+  }
 
-      const { error: partsErr } = await this.supabase.admin
-        .from('inferred_parts')
-        .insert(partRows);
+  /**
+   * Embed parts + insert inferred_parts + wishlist match — after the client
+   * already has device_id. Failures are logged; the device row remains valid.
+   */
+  private async finalizeScanAsync(
+    deviceId: string,
+    scan: DeviceScan,
+  ): Promise<void> {
+    await this.persistInferredParts(deviceId, scan);
+    await this.matching.matchAndNotify(deviceId);
+  }
 
-      if (partsErr) {
-        throw new HttpException(
-          partsErr.message,
-          HttpStatus.INTERNAL_SERVER_ERROR,
-        );
-      }
+  private async persistInferredParts(
+    deviceId: string,
+    scan: DeviceScan,
+  ): Promise<void> {
+    if (scan.salvageable_parts.length === 0) {
+      return;
     }
 
-    return device.id;
+    const partRows = [];
+    for (const part of scan.salvageable_parts) {
+      const embedding = await this.embeddings.embedText(part.label);
+      partRows.push({
+        device_id: deviceId,
+        kind: part.kind,
+        label: part.label,
+        salvage_probability: part.salvage_probability,
+        estimated_value_usd: part.estimated_value_usd,
+        embedding,
+      });
+    }
+
+    const { error: partsErr } = await this.supabase.admin
+      .from('inferred_parts')
+      .insert(partRows);
+
+    if (partsErr) {
+      throw new Error(partsErr.message);
+    }
   }
 
   /** Upload first frame to public device-images bucket; return public URL. */

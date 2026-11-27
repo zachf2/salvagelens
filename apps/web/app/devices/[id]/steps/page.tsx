@@ -11,7 +11,7 @@ import { useDeviceScan } from '@/lib/use-device-scan';
 export default function DeviceStepsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { device, scan, error } = useDeviceScan(params.id);
+  const { device, scan, error, loading } = useDeviceScan(params.id);
 
   const back = (
     <Button
@@ -35,7 +35,7 @@ export default function DeviceStepsPage() {
     );
   }
 
-  if (!device || !scan) {
+  if (loading || !device || !scan) {
     return (
       <section className="space-y-4">
         {back}

@@ -22,7 +22,8 @@ export default function DeviceDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const deviceId = params.id;
-  const { device, scan, error } = useDeviceScan(deviceId);
+  const { device, scan, error, loading, fromScanHandoff } =
+    useDeviceScan(deviceId);
   const [lockoutOpen, setLockoutOpen] = useState(true);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [routeBusy, setRouteBusy] = useState(false);
@@ -35,7 +36,10 @@ export default function DeviceDetailPage() {
     });
   }, []);
 
-  const isOwner = Boolean(device?.donor_id && viewerId && device.donor_id === viewerId);
+  const isOwner = Boolean(
+    (device?.donor_id && viewerId && device.donor_id === viewerId) ||
+      (fromScanHandoff && viewerId),
+  );
   const backHref = device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? '/inventory' : '/catalog';
   const backLabel =
     device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? 'Back to inventory' : 'Back to catalog';
@@ -62,7 +66,7 @@ export default function DeviceDetailPage() {
     );
   }
 
-  if (!device || !scan) {
+  if (loading || !device || !scan) {
     return (
       <section className="space-y-4">
         {backButton}
