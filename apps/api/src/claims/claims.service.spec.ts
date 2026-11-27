@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ClaimsService } from './claims.service';
+import type { PushService } from '../push/push.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { AuthUser } from '../auth/auth-user';
 
@@ -24,7 +25,11 @@ describe('ClaimsService', () => {
       admin: { from: fromMock },
       asUser: vi.fn(),
     } as unknown as SupabaseService;
-    service = new ClaimsService(supabase);
+    const push = {
+      sendNotification: vi.fn().mockResolvedValue(undefined),
+      send: vi.fn().mockResolvedValue(undefined),
+    } as unknown as PushService;
+    service = new ClaimsService(supabase, push);
   });
 
   it('verifyPin accepts bcrypt hash used for handoff_pin_hash', async () => {

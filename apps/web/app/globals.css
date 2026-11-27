@@ -142,6 +142,22 @@ body {
   min-height: 100dvh;
 }
 
+.app-shell-pin {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.app-shell-pin .app-main,
+.app-shell-pin .app-content,
+.app-shell-pin .route-slide {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .app-navbar {
   position: fixed;
   top: 0;
@@ -160,6 +176,37 @@ body {
   gap: 0.75rem;
   margin-inline: auto;
   padding-inline: 1rem;
+}
+
+.nav-iconbar {
+  display: contents;
+}
+
+.nav-brand {
+  order: 1;
+}
+
+.nav-tabs-slot {
+  display: flex;
+  order: 2;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.nav-secondary {
+  display: flex;
+  order: 3;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav-session {
+  display: flex;
+  order: 4;
+  flex-shrink: 0;
+  align-items: center;
 }
 
 .app-navbar .nav-tabs {
@@ -204,42 +251,141 @@ body {
 
 @media (min-width: 768px) {
   .app-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     overflow: visible;
     padding-inline: 2rem;
-  }
-
-  .app-bar .nav-actions {
-    justify-self: end;
   }
 }
 
 @media (max-width: 767px) {
   .app-bar {
+    display: grid;
     height: auto;
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand session"
+      "icons icons";
+    align-items: center;
+    row-gap: 0.55rem;
+    column-gap: 0.75rem;
     overflow: visible;
-    row-gap: 0.5rem;
-    padding-block: 0.5rem;
+    padding-block: 0.7rem 0.55rem;
   }
 
-  .app-bar .nav-tabs {
-    order: 3;
+  .nav-brand {
+    grid-area: brand;
+  }
+
+  .nav-session {
+    grid-area: session;
+    justify-self: end;
+  }
+
+  .nav-iconbar {
+    display: grid;
+    grid-area: icons;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: center;
     width: 100%;
+    padding: 0.2rem 0;
+    border-radius: 9999px;
+    background: color-mix(in oklch, var(--foreground) 7%, transparent);
   }
 
-  .app-bar .nav-actions {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    margin-left: 0;
+  .nav-tabs-slot {
+    display: block;
+    grid-column: 1 / span 4;
+    min-width: 0;
+  }
+
+  .nav-secondary {
+    display: grid;
+    grid-column: 5 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: initial;
+    gap: 0;
+  }
+
+  .nav-iconbar .nav-tabs,
+  .nav-iconbar .tabs__list-container,
+  .nav-iconbar .scroll-shadow {
+    width: 100%;
+    max-width: none;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .nav-iconbar .tabs__list {
+    display: flex;
+    width: 100%;
+    justify-content: space-around;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .nav-iconbar .nav-secondary .button,
+  .nav-iconbar .nav-secondary button {
+    justify-self: center;
+  }
+
+  .nav-iconbar .tabs__tab,
+  .nav-iconbar .nav-secondary .button,
+  .nav-iconbar .nav-secondary button {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-iconbar svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+.nav-account-icon {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .nav-item-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .nav-tab-label {
+    gap: 0;
+  }
+
+  .nav-account {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-account-icon {
+    display: block;
+    width: 1rem;
+    height: 1rem;
   }
 }
 
 .app-main {
   box-sizing: border-box;
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   padding-top: var(--navbar-height);
 }
 
@@ -445,6 +591,12 @@ button,
   min-height: 20rem;
   background: var(--surface-secondary);
   font-family: var(--font-sans);
+}
+
+.catalog-results .catalog-map,
+.catalog-results .catalog-map.leaflet-container {
+  height: 100%;
+  min-height: 16rem;
 }
 
 .leaflet-container .leaflet-tile {

@@ -53,16 +53,23 @@ async function runSql(label, sql) {
   return { ok: res.ok, status: res.status, parsed };
 }
 
-const mig = readFileSync(
+const migInit = readFileSync(
   join(ROOT, 'supabase/migrations/20261124120000_init.sql'),
+  'utf8',
+);
+const migRealApp = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127120000_real_app_product_lock.sql'),
   'utf8',
 );
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
-const migResult = await runSql('migration', mig);
+const migResult = await runSql('migration_init', migInit);
 if (!migResult.ok) process.exit(1);
 
-// Best-effort: mark migration applied so future db push skips it
+const realAppResult = await runSql('migration_real_app', migRealApp);
+if (!realAppResult.ok) process.exit(1);
+
+// Best-effort: mark migrations applied so future db push skips them
 await runSql(
   'record_migration',
   `
@@ -71,12 +78,14 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     begin
       insert into supabase_migrations.schema_migrations (version)
-      values ('20261124120000')
+      values ('20261124120000'), ('20261127120000')
       on conflict do nothing;
     exception when others then
       begin
         insert into supabase_migrations.schema_migrations (version, name)
-        values ('20261124120000', 'init')
+        values
+          ('20261124120000', 'init'),
+          ('20261127120000', 'real_app_product_lock')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;

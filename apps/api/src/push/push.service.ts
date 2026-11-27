@@ -1,11 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { PushSubscription } from '@salvagelens/shared';
+import type {
+  PushNotificationPayload,
+  PushSubscription,
+} from '@salvagelens/shared';
 import webpush from 'web-push';
 
 import type { Env } from '../config/env.schema';
 import { SupabaseService } from '../supabase/supabase.service';
 
+/** @deprecated Prefer PushNotificationPayload; kept for matching call sites. */
 export type MatchPushPayload = {
   device_id: string;
   part_label: string;
@@ -51,7 +55,10 @@ export class PushService {
     }
   }
 
-  async send(userId: string, payload: MatchPushPayload): Promise<void> {
+  async sendNotification(
+    userId: string,
+    payload: PushNotificationPayload,
+  ): Promise<void> {
     this.ensureVapid();
 
     const { data, error } = await this.supabase.admin
@@ -99,5 +106,18 @@ export class PushService {
         }
       }
     }
+  }
+
+  async send(userId: string, payload: MatchPushPayload): Promise<void> {
+    await this.sendNotification(userId, {
+      kind: 'match',
+      title: `Match for ${payload.org_name}`,
+      body: `${payload.part_label} is available nearby.`,
+      device_id: payload.device_id,
+      org_name: payload.org_name,
+      part_label: payload.part_label,
+      similarity: payload.similarity,
+      url: `/catalog?device=${encodeURIComponent(payload.device_id)}`,
+    });
   }
 }

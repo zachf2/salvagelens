@@ -104,7 +104,7 @@ export class VisionService {
 
     try {
       const { object } = await generateObject({
-        model: google('gemini-2.0-flash'),
+        model: google('gemini-3.8-flash'),
         schema: DeviceScanSchema,
         messages: [
           {
@@ -175,6 +175,23 @@ export class VisionService {
 
     const device = InsertedDeviceSchema.parse(deviceRow);
 
+    const imageUrl = await this.uploadScanImage(
+      donorId,
+      device.id,
+      request,
+    );
+    if (imageUrl) {
+      const { error: imageErr } = await this.supabase.admin
+        .from('devices')
+        .update({ image_url: imageUrl })
+        .eq('id', device.id);
+      if (imageErr) {
+        this.logger.warn(
+          `Failed to set image_url for ${device.id}: ${imageErr.message}`,
+        );
+      }
+    }
+
     if (scan.salvageable_parts.length > 0) {
       const partRows = [];
       for (const part of scan.salvageable_parts) {
@@ -202,5 +219,51 @@ export class VisionService {
     }
 
     return device.id;
+  }
+
+  /** Upload first frame to public device-images bucket; return public URL. */
+  private async uploadScanImage(
+    donorId: string,
+    deviceId: string,
+    request: VisionScanRequest,
+  ): Promise<string | null> {
+    const frame = request.frames_base64[0];
+    if (!frame) {
+      return null;
+    }
+
+    try {
+      const buffer = Buffer.from(frame, 'base64');
+      const ext =
+        request.mime_type === 'image/png'
+          ? 'png'
+          : request.mime_type === 'image/webp'
+            ? 'webp'
+            : 'jpg';
+      const path = `${donorId}/${deviceId}.${ext}`;
+
+      const { error } = await this.supabase.admin.storage
+        .from('device-images')
+        .upload(path, buffer, {
+          contentType: request.mime_type,
+          upsert: true,
+        });
+
+      if (error) {
+        this.logger.warn(`device-images upload failed: ${error.message}`);
+        return null;
+      }
+
+      const { data } = this.supabase.admin.storage
+        .from('device-images')
+        .getPublicUrl(path);
+
+      return data.publicUrl ?? null;
+    } catch (err) {
+      this.logger.warn(
+        `device-images upload error: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      return null;
+    }
   }
 }

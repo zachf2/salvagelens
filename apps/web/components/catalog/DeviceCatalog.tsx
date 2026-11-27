@@ -1,17 +1,26 @@
 'use client';
 
 import { MapIcon, Squares2X2Icon } from '@heroicons/react/24/outline';
-import { Button, Chip, Label, ListBox, Pagination, SearchField, Select } from '@heroui/react';
-import type { HazardTier } from '@salvagelens/shared';
+import { Button, Chip, Label, Pagination, SearchField } from '@heroui/react';
 import L from 'leaflet';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
+import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
+import { ListState } from '@/components/ui/list-state';
 import { Panel } from '@/components/ui/panel';
-import { normalizeDevice, type DeviceRow, type DeviceStatus } from '@/lib/devices';
+import { resolveDeviceImage } from '@/lib/device-images';
+import {
+  DEVICE_SELECT_LIST,
+  DEVICE_SELECT_LIST_NO_IMAGE,
+  deviceTitle,
+  loadDeviceRows,
+  type DeviceRow,
+} from '@/lib/devices';
 import { HAZARD_LABEL } from '@/lib/hazard';
+import { useOnlineStatus } from '@/lib/network';
 import { createClient } from '@/lib/supabase/client';
 
 import 'leaflet/dist/leaflet.css';
@@ -19,30 +28,12 @@ import 'leaflet/dist/leaflet.css';
 const DEFAULT_CENTER: [number, number] = [43.4723, -80.5449];
 const PAGE_SIZE = 6;
 
-const HAZARD_FILTERS: { id: 'all' | HazardTier; label: string }[] = [
-  { id: 'all', label: 'All hazards' },
-  { id: 'HIGH_VOLTAGE_LOCKOUT', label: HAZARD_LABEL.HIGH_VOLTAGE_LOCKOUT },
-  { id: 'BATTERY_CAUTION', label: HAZARD_LABEL.BATTERY_CAUTION },
-  { id: 'SAFE_LOW_VOLTAGE', label: HAZARD_LABEL.SAFE_LOW_VOLTAGE },
-];
-
-const STATUS_FILTERS: { id: 'all' | Exclude<DeviceStatus, 'HANDED_OFF'>; label: string }[] = [
-  { id: 'all', label: 'All statuses' },
-  { id: 'AVAILABLE', label: 'Available' },
-  { id: 'CLAIMED', label: 'Claimed' },
-  { id: 'DROPOFF_ROUTED', label: 'Drop-off routed' },
-];
-
-function pieceName(device: DeviceRow): string {
-  return `${device.brand} ${device.model}`.trim();
-}
-
 function pieceDescription(device: DeviceRow): string {
   const status = device.status
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^\w/, (letter) => letter.toUpperCase());
-  return `${status} · ${HAZARD_LABEL[device.hazard_tier]} · ${Number(device.weight_kg).toFixed(1)} kg · $${Number(device.value_usd).toFixed(2)}`;
+  return `${status} · ${HAZARD_LABEL[device.hazard_tier]} · Owner: ${device.owner_name} · ${Number(device.weight_kg).toFixed(1)} kg · $${Number(device.value_usd).toFixed(2)}`;
 }
 
 function escapeHtml(value: string): string {
@@ -54,16 +45,14 @@ function escapeHtml(value: string): string {
 }
 
 function popupHtml(device: DeviceRow): string {
-  return `<strong style="display:block;margin-bottom:4px;font-size:14px;">${escapeHtml(pieceName(device))}</strong><span style="color:var(--muted);font-size:12px;line-height:1.4;">${escapeHtml(pieceDescription(device))}</span>`;
+  return `<strong style="display:block;margin-bottom:4px;font-size:14px;">${escapeHtml(deviceTitle(device))}</strong><span style="color:var(--muted);font-size:12px;line-height:1.4;">${escapeHtml(pieceDescription(device))}</span>`;
 }
 
 function makePinIcon(tier: string): L.DivIcon {
   const color =
-    tier === 'HIGH_VOLTAGE_LOCKOUT'
-      ? '#DC2626'
-      : tier === 'BATTERY_CAUTION'
-        ? '#D97706'
-        : '#16A34A';
+    tier === 'BATTERY_CAUTION'
+      ? '#D97706'
+      : '#16A34A';
 
   // Animate the inner pin only. Leaflet positions the marker with its own
   // transform, and an animation on the marker element replaces that transform.
@@ -79,16 +68,16 @@ function makePinIcon(tier: string): L.DivIcon {
 export function DeviceCatalog() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get('device');
+  const online = useOnlineStatus();
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
   const [view, setView] = useState<'catalog' | 'map'>('catalog');
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [query, setQuery] = useState('');
-  const [hazard, setHazard] = useState<(typeof HAZARD_FILTERS)[number]['id']>('all');
-  const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]['id']>('all');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -97,22 +86,29 @@ export function DeviceCatalog() {
 
     async function load() {
       setError(null);
-      const { data, error: queryError } = await supabase
-        .from('devices')
-        .select(
-          'id, brand, model, hazard_tier, status, weight_kg, value_usd, location, created_at',
-        )
-        .neq('status', 'HANDED_OFF')
-        .order('created_at', { ascending: false });
+      const { rows, error: queryError } = await loadDeviceRows(
+        (columns) =>
+          supabase
+            .from('devices')
+            .select(columns)
+            .neq('status', 'HANDED_OFF')
+            .neq('hazard_tier', 'HIGH_VOLTAGE_LOCKOUT')
+            .in('status', ['AVAILABLE', 'CLAIMED'])
+            .order('created_at', { ascending: false }),
+        DEVICE_SELECT_LIST,
+        DEVICE_SELECT_LIST_NO_IMAGE,
+      );
 
       if (cancelled) {
         return;
       }
       if (queryError) {
-        setError(queryError.message);
+        setError(queryError);
+        setLoading(false);
         return;
       }
-      setDevices((data ?? []).map((row) => normalizeDevice(row)));
+      setDevices(rows);
+      setLoading(false);
     }
 
     void load();
@@ -137,22 +133,17 @@ export function DeviceCatalog() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return devices.filter((device) => {
-      if (hazard !== 'all' && device.hazard_tier !== hazard) {
-        return false;
-      }
-      if (status !== 'all' && device.status !== status) {
-        return false;
-      }
       if (!needle) {
         return true;
       }
-      return pieceName(device).toLowerCase().includes(needle);
+      const haystack = `${deviceTitle(device)} ${device.owner_name}`.toLowerCase();
+      return haystack.includes(needle);
     });
-  }, [devices, hazard, query, status]);
+  }, [devices, query]);
 
   useEffect(() => {
     setPage(1);
-  }, [hazard, query, status]);
+  }, [query]);
 
   useEffect(() => {
     if (view !== 'map') {
@@ -275,12 +266,12 @@ export function DeviceCatalog() {
       : `${filtered.length} of ${devices.length} ${devices.length === 1 ? 'piece' : 'pieces'}.`;
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Catalog</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">
-            Tech waiting to be recycled.
+            Tech waiting to be recycled. Lockouts stay in your inventory.
             {devices.length > 0 ? ` ${countLabel}` : ''}
           </p>
         </div>
@@ -299,7 +290,12 @@ export function DeviceCatalog() {
         </Button>
       </div>
 
-      {error ? <Panel className="p-4 text-sm text-danger">{error}</Panel> : null}
+      <ListState
+        online={online}
+        error={error}
+        loading={loading}
+        empty={false}
+      />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <SearchField
@@ -312,84 +308,18 @@ export function DeviceCatalog() {
           <Label className="sr-only">Search catalog</Label>
           <SearchField.Group>
             <SearchField.SearchIcon />
-            <SearchField.Input placeholder="Search pieces" />
+            <SearchField.Input placeholder="Search pieces or owners" />
             <SearchField.ClearButton />
           </SearchField.Group>
         </SearchField>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Select
-            aria-label="Hazard"
-            className="w-full sm:w-52"
-            placeholder="Hazard"
-            selectedKey={`hazard-${hazard}`}
-            variant="secondary"
-            onSelectionChange={(key) => {
-              if (key == null) {
-                return;
-              }
-              const value = String(key).slice('hazard-'.length);
-              setHazard(value as (typeof HAZARD_FILTERS)[number]['id']);
-            }}
-          >
-            <Label className="sr-only">Hazard</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {HAZARD_FILTERS.map((option) => (
-                  <ListBox.Item
-                    key={option.id}
-                    id={`hazard-${option.id}`}
-                    textValue={option.label}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
-          <Select
-            aria-label="Status"
-            className="w-full sm:w-52"
-            placeholder="Status"
-            selectedKey={`status-${status}`}
-            variant="secondary"
-            onSelectionChange={(key) => {
-              if (key == null) {
-                return;
-              }
-              const value = String(key).slice('status-'.length);
-              setStatus(value as (typeof STATUS_FILTERS)[number]['id']);
-            }}
-          >
-            <Label className="sr-only">Status</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {STATUS_FILTERS.map((option) => (
-                  <ListBox.Item
-                    key={option.id}
-                    id={`status-${option.id}`}
-                    textValue={option.label}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
-        </div>
       </div>
 
+      <div className="catalog-results min-h-0 flex-1 overflow-y-auto">
       {showingMap ? (
-        <Panel className="overflow-hidden p-0">
+        <Panel className="h-full overflow-hidden p-0">
+          {filtered.length === 0 && !loading && !error ? (
+            <p className="px-4 py-6 text-sm text-muted">No pieces on the map.</p>
+          ) : null}
           <div ref={mapNodeRef} className="catalog-map" />
           {unlocated > 0 ? (
             <p className="border-t border-border px-4 py-3 text-sm text-muted">
@@ -405,23 +335,30 @@ export function DeviceCatalog() {
                 <Panel
                   className={
                     highlightId === device.id
-                      ? 'flex h-full flex-col gap-3 p-5 ring-2 ring-accent'
-                      : 'flex h-full flex-col gap-3 p-5'
+                      ? 'flex h-full flex-col gap-3 p-4 ring-2 ring-accent'
+                      : 'flex h-full flex-col gap-3 p-4'
                   }
                 >
+                  <DeviceThumbnail
+                    src={resolveDeviceImage(device)}
+                    alt={deviceTitle(device)}
+                    size="md"
+                  />
                   <div className="flex flex-wrap items-center gap-2">
                     <HazardChip tier={device.hazard_tier} />
                     <Chip size="sm" variant="secondary">
                       {device.status}
                     </Chip>
                   </div>
-                  <h2 className="text-lg font-semibold break-words text-foreground">{pieceName(device)}</h2>
+                  <h2 className="text-lg font-semibold break-words text-foreground">
+                    {deviceTitle(device)}
+                  </h2>
                   <p className="text-sm text-muted">{pieceDescription(device)}</p>
                 </Panel>
               </Link>
             </li>
           ))}
-          {filtered.length === 0 && !error ? (
+          {filtered.length === 0 && !error && !loading ? (
             <li className="text-sm text-muted sm:col-span-2 xl:col-span-3">
               {devices.length === 0
                 ? 'No tech in the catalog yet.'
@@ -430,9 +367,10 @@ export function DeviceCatalog() {
           ) : null}
         </ul>
       )}
+      </div>
 
       {showingMap || filtered.length === 0 ? null : (
-        <Pagination className="flex-wrap items-center justify-between gap-3">
+        <Pagination className="shrink-0 flex-wrap items-center justify-between gap-3">
           <Pagination.Summary>
             Showing {pageStart + 1}–{pageStart + pageItems.length} of {filtered.length}
           </Pagination.Summary>

@@ -86,11 +86,26 @@ export function DepotExplorer() {
   const [origin, setOrigin] = useState<LatLng | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deviceLabel, setDeviceLabel] = useState<string | null>(null);
+  const [online, setOnline] = useState(true);
+  const [routed, setRouted] = useState(false);
 
   onPinSelectRef.current = (id: string) => {
     sourceRef.current = 'pin';
     setSelectedId(id);
   };
+
+  useEffect(() => {
+    function sync() {
+      setOnline(navigator.onLine);
+    }
+    sync();
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -131,18 +146,38 @@ export function DepotExplorer() {
       return;
     }
     let cancelled = false;
-    async function loadDevice() {
+    async function loadDeviceAndRoute() {
       const supabase = createClient();
       const { data } = await supabase
         .from('devices')
-        .select('brand, model')
+        .select('brand, model, donor_id, status')
         .eq('id', deviceId)
         .maybeSingle();
-      if (!cancelled && data?.brand && data?.model) {
+      if (cancelled) {
+        return;
+      }
+      if (data?.brand && data?.model) {
         setDeviceLabel(`${data.brand} ${data.model}`);
       }
+      const { data: sessionData } = await supabase.auth.getSession();
+      const uid = sessionData.session?.user.id;
+      if (
+        uid &&
+        data?.donor_id === uid &&
+        data.status !== 'DROPOFF_ROUTED' &&
+        data.status !== 'HANDED_OFF'
+      ) {
+        const { error: rpcError } = await supabase.rpc('route_device_to_depot', {
+          p_device_id: deviceId,
+        });
+        if (!cancelled && !rpcError) {
+          setRouted(true);
+        }
+      } else if (data?.status === 'DROPOFF_ROUTED') {
+        setRouted(true);
+      }
     }
-    void loadDevice();
+    void loadDeviceAndRoute();
     return () => {
       cancelled = true;
     };
@@ -323,12 +358,18 @@ export function DepotExplorer() {
         {fromLockout ? (
           <p className="text-sm text-danger" role="status">
             {lockoutCopy}
+            {routed ? ' Marked as depot-routed in your inventory.' : ''}
           </p>
         ) : (
           <p className="text-sm text-muted">
             Drop-off for devices that should not be opened.
           </p>
         )}
+        {!online ? (
+          <p className="text-sm text-warning" role="status">
+            You appear offline. Depot list may be stale until you reconnect.
+          </p>
+        ) : null}
         {tilesFailed ? (
           <p className="text-sm text-warning" role="status">
             Map tiles could not load. The depot list is still available.

@@ -24,7 +24,14 @@ export {
   type ClaimCompleteRequest,
 } from './claim.js';
 export { WishlistCreateSchema, type WishlistCreate } from './wishlist.js';
-export { PushSubscriptionSchema, type PushSubscription } from './push.js';
+export {
+  PushSubscriptionSchema,
+  PushNotificationKindSchema,
+  PushNotificationPayloadSchema,
+  type PushSubscription,
+  type PushNotificationKind,
+  type PushNotificationPayload,
+} from './push.js';
 export { applyHazardGate } from './safety-gate.js';
 export {
   overrideHazardFromText,

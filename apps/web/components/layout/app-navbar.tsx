@@ -3,11 +3,12 @@
 import {
   BuildingStorefrontIcon,
   ChartBarIcon,
-  Cog6ToothIcon,
+  ClipboardDocumentListIcon,
+  CubeIcon,
   Squares2X2Icon,
   ViewfinderCircleIcon,
 } from '@heroicons/react/24/outline';
-import { Button, Tabs, Tooltip } from '@heroui/react';
+import { Button, Tabs } from '@heroui/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, type ComponentType, type SVGProps } from 'react';
@@ -18,13 +19,14 @@ import { MAIN_NAV, SECONDARY_NAV } from '@/components/layout/nav-items';
 const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/scan': ViewfinderCircleIcon,
   '/catalog': Squares2X2Icon,
+  '/inventory': CubeIcon,
   '/impact': ChartBarIcon,
+  '/claims': ClipboardDocumentListIcon,
   '/depots': BuildingStorefrontIcon,
-  '/settings': Cog6ToothIcon,
 };
 
 // HeroUI Tabs always tries to select a tab when selectedKey is null, and that
-// update runs after every render. A hidden key keeps Settings and Depots stable.
+// update runs after every render. A hidden key keeps secondary routes stable.
 const EMPTY_TAB = 'none';
 
 export function AppNavbar() {
@@ -55,13 +57,18 @@ export function AppNavbar() {
       <div className="app-bar">
       <Link
         href="/"
-        className="font-display shrink-0 text-lg font-semibold tracking-tight text-foreground"
+        className="nav-brand font-display shrink-0 text-lg font-semibold tracking-tight text-foreground"
       >
         SalvageLens
       </Link>
+      <div className="nav-session">
+        <AuthMenu />
+      </div>
 
+      <div className="nav-iconbar">
+      <div className="nav-tabs-slot">
       <Tabs
-        className="nav-tabs w-auto shrink-0"
+        className="nav-tabs w-auto"
         selectedKey={selected}
       >
         <Tabs.ListContainer>
@@ -81,7 +88,7 @@ export function AppNavbar() {
                 >
                   <span className="nav-tab-label">
                     {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
-                    {item.label}
+                    <span className="nav-item-text">{item.label}</span>
                   </span>
                   <Tabs.Indicator />
                 </Tabs.Tab>
@@ -90,44 +97,28 @@ export function AppNavbar() {
           </Tabs.List>
         </Tabs.ListContainer>
       </Tabs>
+      </div>
 
-      <div className="nav-actions flex shrink-0 items-center gap-2">
+      <div className="nav-secondary">
         {SECONDARY_NAV.map((item) => {
           const Icon = ICONS[item.href];
           const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          if (item.href === '/settings' && Icon) {
-            return (
-              <Tooltip key={item.href} delay={400}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="tertiary"
-                  className="nav-tertiary"
-                  aria-label={item.label}
-                  aria-current={current ? 'page' : undefined}
-                  onPress={() => router.push(item.href)}
-                >
-                  <Icon aria-hidden />
-                </Button>
-                <Tooltip.Content>{item.label}</Tooltip.Content>
-              </Tooltip>
-            );
-          }
           return (
             <Button
               key={item.href}
               variant="tertiary"
               size="sm"
               className="nav-tertiary w-auto"
+              aria-label={item.label}
               aria-current={current ? 'page' : undefined}
               onPress={() => router.push(item.href)}
             >
               {Icon ? <Icon aria-hidden /> : null}
-              {item.label}
+              <span className="nav-item-text">{item.label}</span>
             </Button>
           );
         })}
-        <AuthMenu />
+      </div>
       </div>
       </div>
     </header>
