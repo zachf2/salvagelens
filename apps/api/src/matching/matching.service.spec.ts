@@ -32,7 +32,7 @@ describe('MatchingService', () => {
       data: [
         {
           wishlist_id: '33333333-3333-3333-3333-333333333333',
-          org_name: 'Waterloo Robotics Club',
+          org_name: 'Sudbury Robotics Club',
           similarity: 0.91,
           part_label: 'NEMA-17 stepper',
           owner_id: ownerId,
@@ -50,7 +50,7 @@ describe('MatchingService', () => {
     expect(pushSend).toHaveBeenCalledWith(ownerId, {
       device_id: deviceId,
       part_label: 'NEMA-17 stepper',
-      org_name: 'Waterloo Robotics Club',
+      org_name: 'Sudbury Robotics Club',
       similarity: 0.91,
     });
   });

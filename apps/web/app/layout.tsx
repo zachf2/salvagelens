@@ -23,7 +23,8 @@ const bricolage = Bricolage_Grotesque({
 
 export const metadata: Metadata = {
   title: 'SalvageLens',
-  description: 'Scan e-waste. Salvage parts. Divert landfill.',
+  description:
+    'Scan e-waste in Greater Sudbury. Salvage parts. Divert landfill.',
   applicationName: 'SalvageLens',
   manifest: '/manifest.webmanifest',
   appleWebApp: {

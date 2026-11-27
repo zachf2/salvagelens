@@ -25,7 +25,7 @@ const DIMS = 768;
 const MODEL = 'gemini-embedding-001';
 
 const TEXTS = {
-  wishlist_waterloo: 'stepper motor NEMA PSU robotics',
+  wishlist_sudbury: 'stepper motor NEMA PSU robotics',
   wishlist_makerspace: 'Arduino Raspberry Pi sensors PCB salvage',
   wishlist_repair: 'laptop display panel battery repair parts',
   part_router_pcb: 'Wi-Fi router main PCB board',
@@ -162,7 +162,7 @@ function buildSeedSql(vectors, note, source) {
   const ORG_ID = '11111111-1111-4111-8111-111111111111';
   const DONOR_ID = '22222222-2222-4222-8222-222222222222';
   const HARVESTER_ID = '33333333-3333-4333-8333-333333333333';
-  const WL_WATERLOO = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const WL_SUDBURY = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const WL_MAKER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const WL_REPAIR = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   const DEV_ROUTER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -173,7 +173,7 @@ function buildSeedSql(vectors, note, source) {
 -- embedding_source=${source} dims=${DIMS}
 --
 -- Demo auth users (magic-link these emails after seed, or create via Dashboard):
---   robotics@example.edu  → org profile ${ORG_ID} (Waterloo Robotics; Enable Push before matching demo)
+--   robotics@example.edu  → org profile ${ORG_ID} (Sudbury Robotics; Enable Push before matching demo)
 --   donor@example.com     → donor ${DONOR_ID}
 --   harvester@example.com → harvester ${HARVESTER_ID}
 -- Seed inserts auth.users + profiles with these fixed UUIDs for local/hosted reset.
@@ -210,7 +210,7 @@ values
     extensions.crypt('demo-seed-only', extensions.gen_salt('bf')),
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
-    '{"display_name":"Waterloo Robotics Club","role":"org"}'::jsonb,
+    '{"display_name":"Sudbury Robotics Club","role":"org"}'::jsonb,
     now(),
     now(),
     '',
@@ -299,7 +299,7 @@ on conflict do nothing;
 
 insert into public.profiles (id, display_name, role)
 values
-  ('${ORG_ID}', 'Waterloo Robotics Club', 'org'),
+  ('${ORG_ID}', 'Sudbury Robotics Club', 'org'),
   ('${DONOR_ID}', 'Demo Donor', 'donor'),
   ('${HARVESTER_ID}', 'Demo Harvester', 'harvester')
 on conflict (id) do update
@@ -308,38 +308,38 @@ set
   role = excluded.role;
 
 -- ---------------------------------------------------------------------------
--- Wishlists (Waterloo Robotics detail + makerspace + repair cafe)
+-- Wishlists (Sudbury Robotics + makerspace + repair cafe)
 -- ---------------------------------------------------------------------------
 insert into public.wishlists (
   id, org_name, part_query, embedding, pickup_location, radius_m, owner_id, push_enabled
 )
 values
   (
-    '${WL_WATERLOO}',
-    'Waterloo Robotics Club',
+    '${WL_SUDBURY}',
+    'Sudbury Robotics Club',
     'NEMA stepper motors and 12V PSU for FRC robot',
-    ${v('wishlist_waterloo')},
-    extensions.st_setsrid(extensions.st_makepoint(-80.5400, 43.4723), 4326)::extensions.geography,
+    ${v('wishlist_sudbury')},
+    extensions.st_setsrid(extensions.st_makepoint(-80.9700, 46.4660), 4326)::extensions.geography,
     25000,
     '${ORG_ID}',
     false
   ),
   (
     '${WL_MAKER}',
-    'KW Makerspace',
+    'Nickel City Makerspace',
     'Arduino / Pi sensors and salvage PCBs',
     ${v('wishlist_makerspace')},
-    extensions.st_setsrid(extensions.st_makepoint(-80.5200, 43.4500), 4326)::extensions.geography,
+    extensions.st_setsrid(extensions.st_makepoint(-80.9910, 46.4925), 4326)::extensions.geography,
     30000,
     '${ORG_ID}',
     false
   ),
   (
     '${WL_REPAIR}',
-    'Uptown Repair Cafe',
+    'Downtown Sudbury Repair Cafe',
     'Laptop displays and batteries for community repair',
     ${v('wishlist_repair')},
-    extensions.st_setsrid(extensions.st_makepoint(-80.4900, 43.4600), 4326)::extensions.geography,
+    extensions.st_setsrid(extensions.st_makepoint(-80.9850, 46.5050), 4326)::extensions.geography,
     20000,
     '${ORG_ID}',
     false
@@ -379,7 +379,7 @@ values
       "Lift the main PCB.",
       "Bag antennas and wall-wart PSU separately."
     ]'::jsonb,
-    extensions.st_setsrid(extensions.st_makepoint(-80.5350, 43.4700), 4326)::extensions.geography,
+    extensions.st_setsrid(extensions.st_makepoint(-80.9460, 46.5220), 4326)::extensions.geography,
     '{
       "brand":"TP-Link",
       "model":"Archer A7",
@@ -414,7 +414,7 @@ values
     12.5,
     0,
     '[]'::jsonb,
-    extensions.st_setsrid(extensions.st_makepoint(-80.5280, 43.4650), 4326)::extensions.geography,
+    extensions.st_setsrid(extensions.st_makepoint(-80.9880, 46.5040), 4326)::extensions.geography,
     '{
       "brand":"Generic",
       "model":"Countertop Microwave 900W",
@@ -481,37 +481,66 @@ values
   );
 
 -- ---------------------------------------------------------------------------
--- Certified e-waste depots near seed coordinates (Waterloo region)
+-- Certified e-waste / hazardous disposal centers (Greater Sudbury)
 -- ---------------------------------------------------------------------------
 delete from public.ewaste_depots
 where name in (
   'UW Waste Management Depot',
   'Region of Waterloo Household Hazardous Waste',
-  'Recycling Centre Waterloo'
+  'Recycling Centre Waterloo',
+  'Goodwill Electronics Drop-off Kitchener',
+  'Cambridge Household Hazardous Waste',
+  'Ryse Solutions Waterloo',
+  'Greater Sudbury Household Hazardous Waste Depot',
+  'Sudbury Landfill and Waste Diversion Site',
+  'Greater Sudbury Recycling Centre',
+  'AIM Recycling Sudbury South',
+  'Hanmer Landfill and Waste Diversion Site',
+  'Walden Small Vehicle Transfer Site'
 );
 
 insert into public.ewaste_depots (name, address, location, certified)
 values
   (
-    'UW Waste Management Depot',
-    '200 University Ave W, Waterloo, ON',
-    extensions.st_setsrid(extensions.st_makepoint(-80.5449, 43.4723), 4326)::extensions.geography,
+    'Greater Sudbury Household Hazardous Waste Depot',
+    '1853 Frobisher St, Greater Sudbury, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.9311, 46.5065), 4326)::extensions.geography,
     true
   ),
   (
-    'Region of Waterloo Household Hazardous Waste',
-    '925 Erb St W, Waterloo, ON',
-    extensions.st_setsrid(extensions.st_makepoint(-80.5700, 43.4640), 4326)::extensions.geography,
+    'Sudbury Landfill and Waste Diversion Site',
+    '2870 Kingsway, Sudbury, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.8990, 46.4975), 4326)::extensions.geography,
     true
   ),
   (
-    'Recycling Centre Waterloo',
-    '925 Erb Street West, Waterloo, ON',
-    extensions.st_setsrid(extensions.st_makepoint(-80.5685, 43.4635), 4326)::extensions.geography,
+    'Greater Sudbury Recycling Centre',
+    '1825 Frobisher St, Greater Sudbury, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.9316, 46.5066), 4326)::extensions.geography,
+    true
+  ),
+  (
+    'AIM Recycling Sudbury South',
+    '1273 Kelly Lake Rd, Greater Sudbury, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-81.0343, 46.4636), 4326)::extensions.geography,
+    true
+  ),
+  (
+    'Hanmer Landfill and Waste Diversion Site',
+    '900 Northern Rd, Hanmer, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.9400, 46.6520), 4326)::extensions.geography,
+    true
+  ),
+  (
+    'Walden Small Vehicle Transfer Site',
+    '120 McCharles Lake Rd, Lively, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-81.1500, 46.4300), 4326)::extensions.geography,
     true
   );
 
--- Reminder: Waterloo Robotics owner must Enable Push in the PWA before the matching demo fires Web Push.
+-- Reminder: Sudbury Robotics owner must Enable Push in the PWA before the matching demo fires Web Push.
+-- After regenerating embeddings, re-apply the Sudbury enrichment block from supabase/seed.sql
+-- (5 devices/user, 1 lockout each, neighborhood pins) if this generator only emits the base seed.
 `;
 }
 

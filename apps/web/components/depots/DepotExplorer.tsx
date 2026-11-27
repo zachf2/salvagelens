@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/client';
 
 import 'leaflet/dist/leaflet.css';
 
-const DEFAULT_CENTER: [number, number] = [43.4723, -80.5449];
+const DEFAULT_CENTER: [number, number] = [46.4917, -80.9930];
 
 function escapeHtml(value: string): string {
   return value

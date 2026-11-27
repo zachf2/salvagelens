@@ -103,8 +103,8 @@ export default function HomePage(): ReactNode {
             See salvage before the landfill.
           </h1>
           <p className="mt-4 max-w-md text-base text-muted md:text-lg">
-            Scan discarded devices, surface safe teardown paths, and match parts
-            to nearby builders.
+            Scan discarded devices across Greater Sudbury, surface safe teardown
+            paths, and match parts to nearby builders.
           </p>
           <div className="mt-8">
             <CtaButton
