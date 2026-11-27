@@ -57,11 +57,15 @@ export function AppNavbar() {
       <div className="app-bar">
       <Link
         href="/"
-        className="font-display shrink-0 text-lg font-semibold tracking-tight text-foreground"
+        className="nav-brand font-display shrink-0 text-lg font-semibold tracking-tight text-foreground"
       >
         SalvageLens
       </Link>
+      <div className="nav-session">
+        <AuthMenu />
+      </div>
 
+      <div className="nav-iconbar">
       <div className="nav-tabs-slot">
       <Tabs
         className="nav-tabs w-auto"
@@ -84,7 +88,7 @@ export function AppNavbar() {
                 >
                   <span className="nav-tab-label">
                     {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
-                    {item.label}
+                    <span className="nav-item-text">{item.label}</span>
                   </span>
                   <Tabs.Indicator />
                 </Tabs.Tab>
@@ -95,7 +99,7 @@ export function AppNavbar() {
       </Tabs>
       </div>
 
-      <div className="nav-actions flex shrink-0 items-center gap-2">
+      <div className="nav-secondary">
         {SECONDARY_NAV.map((item) => {
           const Icon = ICONS[item.href];
           const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -105,15 +109,16 @@ export function AppNavbar() {
               variant="tertiary"
               size="sm"
               className="nav-tertiary w-auto"
+              aria-label={item.label}
               aria-current={current ? 'page' : undefined}
               onPress={() => router.push(item.href)}
             >
               {Icon ? <Icon aria-hidden /> : null}
-              {item.label}
+              <span className="nav-item-text">{item.label}</span>
             </Button>
           );
         })}
-        <AuthMenu />
+      </div>
       </div>
       </div>
     </header>

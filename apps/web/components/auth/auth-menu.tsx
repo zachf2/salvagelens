@@ -1,6 +1,10 @@
 'use client';
 
-import { ArrowLeftStartOnRectangleIcon, ArrowRightEndOnRectangleIcon } from '@heroicons/react/24/outline';
+import {
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  UserIcon,
+} from '@heroicons/react/24/outline';
 import { Button, Tooltip } from '@heroui/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -43,9 +47,14 @@ export function AuthMenu() {
 
   if (!email) {
     return (
-      <Button size="sm" className="w-auto" onPress={() => router.push('/login')}>
+      <Button
+        size="sm"
+        className="w-auto"
+        aria-label="Sign in"
+        onPress={() => router.push('/login')}
+      >
         <ArrowRightEndOnRectangleIcon aria-hidden />
-        Sign in
+        <span className="nav-item-text">Sign in</span>
       </Button>
     );
   }
@@ -74,12 +83,13 @@ export function AuthMenu() {
       </Tooltip>
       <button
         type="button"
-        className="hidden max-w-32 truncate text-xs text-muted sm:inline hover:text-foreground"
+        className="nav-account inline-flex max-w-32 items-center text-xs text-muted hover:text-foreground"
         title={email}
         aria-label={`Account, ${email}`}
         onClick={() => router.push('/account')}
       >
-        {label}
+        <UserIcon className="nav-account-icon" aria-hidden />
+        <span className="nav-item-text truncate">{label}</span>
       </button>
     </div>
   );

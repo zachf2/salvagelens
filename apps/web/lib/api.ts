@@ -10,19 +10,6 @@ import {
 } from '@salvagelens/shared';
 import { z } from 'zod';
 
-const LeaderboardEntrySchema = z.object({
-  key: z.string(),
-  kind: z.enum(['org', 'user']),
-  kg_diverted: z.number(),
-  value_saved_usd: z.number(),
-});
-
-const LeaderboardResponseSchema = z.object({
-  entries: z.array(LeaderboardEntrySchema),
-});
-
-export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
-
 function apiBaseUrl(): string {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base || base.length === 0) {
@@ -101,17 +88,6 @@ export async function postPushSubscribe(
     '/api/v1/push/subscribe',
     { method: 'POST', body: JSON.stringify(parsed) },
     z.object({ ok: z.literal(true) }),
-    accessToken,
-  );
-}
-
-export async function getImpactLeaderboard(
-  accessToken: string,
-): Promise<{ entries: LeaderboardEntry[] }> {
-  return apiFetch(
-    '/api/v1/impact/leaderboard',
-    { method: 'GET' },
-    LeaderboardResponseSchema,
     accessToken,
   );
 }

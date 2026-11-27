@@ -104,7 +104,7 @@ export class VisionService {
 
     try {
       const { object } = await generateObject({
-        model: google('gemini-2.0-flash'),
+        model: google('gemini-3.8-flash'),
         schema: DeviceScanSchema,
         messages: [
           {

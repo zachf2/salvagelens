@@ -15,6 +15,7 @@ type AppShellProps = {
 export function AppShell({ children, fullBleed = false }: AppShellProps) {
   const pathname = usePathname();
   const edgeToEdge = pathname === '/scan' || pathname === '/depots';
+  const pinPage = pathname === '/catalog';
 
   if (pathname === '/') {
     return (
@@ -23,14 +24,16 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
   }
 
   return (
-    <div className="app-atmosphere app-shell min-h-dvh bg-background text-foreground">
+    <div
+      className={`app-atmosphere app-shell min-h-dvh bg-background text-foreground${pinPage ? ' app-shell-pin' : ''}`}
+    >
       <AppNavbar />
       <div className="app-main">
         <div
           className={
             fullBleed || edgeToEdge
               ? ''
-              : 'mx-auto w-full max-w-app px-4 py-5 sm:px-6 md:px-8 md:py-8'
+              : 'app-content mx-auto flex w-full max-w-app flex-1 flex-col px-4 py-5 sm:px-6 md:px-8 md:py-8'
           }
         >
           {children}

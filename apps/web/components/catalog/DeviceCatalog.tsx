@@ -1,8 +1,7 @@
 'use client';
 
 import { MapIcon, Squares2X2Icon } from '@heroicons/react/24/outline';
-import { Button, Chip, Label, ListBox, Pagination, SearchField, Select } from '@heroui/react';
-import type { HazardTier } from '@salvagelens/shared';
+import { Button, Chip, Label, Pagination, SearchField } from '@heroui/react';
 import L from 'leaflet';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +18,6 @@ import {
   deviceTitle,
   loadDeviceRows,
   type DeviceRow,
-  type DeviceStatus,
 } from '@/lib/devices';
 import { HAZARD_LABEL } from '@/lib/hazard';
 import { useOnlineStatus } from '@/lib/network';
@@ -29,20 +27,6 @@ import 'leaflet/dist/leaflet.css';
 
 const DEFAULT_CENTER: [number, number] = [43.4723, -80.5449];
 const PAGE_SIZE = 6;
-
-const HAZARD_FILTERS: { id: 'all' | Exclude<HazardTier, 'HIGH_VOLTAGE_LOCKOUT'>; label: string }[] =
-  [
-    { id: 'all', label: 'All hazards' },
-    { id: 'BATTERY_CAUTION', label: HAZARD_LABEL.BATTERY_CAUTION },
-    { id: 'SAFE_LOW_VOLTAGE', label: HAZARD_LABEL.SAFE_LOW_VOLTAGE },
-  ];
-
-const STATUS_FILTERS: { id: 'all' | Extract<DeviceStatus, 'AVAILABLE' | 'CLAIMED'>; label: string }[] =
-  [
-    { id: 'all', label: 'All statuses' },
-    { id: 'AVAILABLE', label: 'Available' },
-    { id: 'CLAIMED', label: 'Claimed' },
-  ];
 
 function pieceDescription(device: DeviceRow): string {
   const status = device.status
@@ -94,8 +78,6 @@ export function DeviceCatalog() {
   const [loading, setLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [query, setQuery] = useState('');
-  const [hazard, setHazard] = useState<(typeof HAZARD_FILTERS)[number]['id']>('all');
-  const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]['id']>('all');
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -151,23 +133,17 @@ export function DeviceCatalog() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return devices.filter((device) => {
-      if (hazard !== 'all' && device.hazard_tier !== hazard) {
-        return false;
-      }
-      if (status !== 'all' && device.status !== status) {
-        return false;
-      }
       if (!needle) {
         return true;
       }
       const haystack = `${deviceTitle(device)} ${device.owner_name}`.toLowerCase();
       return haystack.includes(needle);
     });
-  }, [devices, hazard, query, status]);
+  }, [devices, query]);
 
   useEffect(() => {
     setPage(1);
-  }, [hazard, query, status]);
+  }, [query]);
 
   useEffect(() => {
     if (view !== 'map') {
@@ -290,7 +266,7 @@ export function DeviceCatalog() {
       : `${filtered.length} of ${devices.length} ${devices.length === 1 ? 'piece' : 'pieces'}.`;
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Catalog</h1>
@@ -336,80 +312,11 @@ export function DeviceCatalog() {
             <SearchField.ClearButton />
           </SearchField.Group>
         </SearchField>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Select
-            aria-label="Hazard"
-            className="w-full sm:w-52"
-            placeholder="Hazard"
-            selectedKey={`hazard-${hazard}`}
-            variant="secondary"
-            onSelectionChange={(key) => {
-              if (key == null) {
-                return;
-              }
-              const value = String(key).slice('hazard-'.length);
-              setHazard(value as (typeof HAZARD_FILTERS)[number]['id']);
-            }}
-          >
-            <Label className="sr-only">Hazard</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {HAZARD_FILTERS.map((option) => (
-                  <ListBox.Item
-                    key={option.id}
-                    id={`hazard-${option.id}`}
-                    textValue={option.label}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
-          <Select
-            aria-label="Status"
-            className="w-full sm:w-52"
-            placeholder="Status"
-            selectedKey={`status-${status}`}
-            variant="secondary"
-            onSelectionChange={(key) => {
-              if (key == null) {
-                return;
-              }
-              const value = String(key).slice('status-'.length);
-              setStatus(value as (typeof STATUS_FILTERS)[number]['id']);
-            }}
-          >
-            <Label className="sr-only">Status</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                {STATUS_FILTERS.map((option) => (
-                  <ListBox.Item
-                    key={option.id}
-                    id={`status-${option.id}`}
-                    textValue={option.label}
-                  >
-                    {option.label}
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                ))}
-              </ListBox>
-            </Select.Popover>
-          </Select>
-        </div>
       </div>
 
+      <div className="catalog-results min-h-0 flex-1 overflow-y-auto">
       {showingMap ? (
-        <Panel className="overflow-hidden p-0">
+        <Panel className="h-full overflow-hidden p-0">
           {filtered.length === 0 && !loading && !error ? (
             <p className="px-4 py-6 text-sm text-muted">No pieces on the map.</p>
           ) : null}
@@ -460,9 +367,10 @@ export function DeviceCatalog() {
           ) : null}
         </ul>
       )}
+      </div>
 
       {showingMap || filtered.length === 0 ? null : (
-        <Pagination className="flex-wrap items-center justify-between gap-3">
+        <Pagination className="shrink-0 flex-wrap items-center justify-between gap-3">
           <Pagination.Summary>
             Showing {pageStart + 1}–{pageStart + pageItems.length} of {filtered.length}
           </Pagination.Summary>

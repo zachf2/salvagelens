@@ -2,10 +2,19 @@
 
 import { Chip, Table } from '@heroui/react';
 import { useEffect, useState } from 'react';
+import { z } from 'zod';
 
 import { Panel } from '@/components/ui/panel';
-import { getImpactLeaderboard, type LeaderboardEntry } from '@/lib/api';
-import { getAccessToken } from '@/lib/session';
+import { createClient } from '@/lib/supabase/client';
+
+const LeaderboardEntrySchema = z.object({
+  key: z.string(),
+  kind: z.enum(['org', 'user']),
+  kg_diverted: z.coerce.number(),
+  value_saved_usd: z.coerce.number(),
+});
+
+type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
 
 export function ImpactLeaderboard() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -19,17 +28,22 @@ export function ImpactLeaderboard() {
       setLoading(true);
       setError(null);
       try {
-        const token = await getAccessToken();
-        if (!token) {
+        const supabase = createClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) {
           if (!cancelled) {
             setError('Sign in to view the impact leaderboard.');
             setEntries([]);
           }
           return;
         }
-        const result = await getImpactLeaderboard(token);
+        const { data, error: queryError } = await supabase.rpc('impact_leaderboard');
+        if (queryError) {
+          throw new Error(queryError.message);
+        }
+        const parsed = z.array(LeaderboardEntrySchema).parse(data ?? []);
         if (!cancelled) {
-          setEntries(result.entries);
+          setEntries(parsed);
         }
       } catch (err) {
         if (!cancelled) {
