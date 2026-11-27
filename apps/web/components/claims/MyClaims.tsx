@@ -9,11 +9,12 @@ import { z } from 'zod';
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { ListState } from '@/components/ui/list-state';
 import { Panel } from '@/components/ui/panel';
+import { Dialog } from '@/components/ui/dialog';
 import { completeClaim } from '@/lib/api';
+import { resolveDeviceImage } from '@/lib/device-images';
 import { useOnlineStatus } from '@/lib/network';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
-import { Dialog } from '@/components/ui/dialog';
 
 const ClaimListRowSchema = z.object({
   id: z.string().uuid(),
@@ -62,14 +63,37 @@ export function MyClaims() {
         return;
       }
 
-      const { data, error: queryError } = await supabase
+      const withImage =
+        'id, device_id, status, expires_at, created_at, devices(brand, model, image_url, hazard_tier, status)';
+      const withoutImage =
+        'id, device_id, status, expires_at, created_at, devices(brand, model, hazard_tier, status)';
+
+      const first = await supabase
         .from('claims')
-        .select(
-          'id, device_id, status, expires_at, created_at, devices(brand, model, image_url, hazard_tier, status)',
-        )
+        .select(withImage)
         .eq('claimer_id', uid)
         .in('status', ['ACTIVE'])
         .order('created_at', { ascending: false });
+
+      let rawRows: unknown[] = [];
+      let queryError = first.error;
+
+      if (
+        queryError &&
+        /image_url/i.test(queryError.message) &&
+        /does not exist/i.test(queryError.message)
+      ) {
+        const second = await supabase
+          .from('claims')
+          .select(withoutImage)
+          .eq('claimer_id', uid)
+          .in('status', ['ACTIVE'])
+          .order('created_at', { ascending: false });
+        queryError = second.error;
+        rawRows = (second.data as unknown[] | null) ?? [];
+      } else {
+        rawRows = (first.data as unknown[] | null) ?? [];
+      }
 
       if (cancelled) {
         return;
@@ -81,7 +105,7 @@ export function MyClaims() {
       }
 
       const rows: ClaimListRow[] = [];
-      for (const row of data ?? []) {
+      for (const row of rawRows) {
         const parsed = ClaimListRowSchema.safeParse(row);
         if (parsed.success) {
           rows.push(parsed.data);
@@ -154,7 +178,12 @@ export function MyClaims() {
                 }
               >
                 <DeviceThumbnail
-                  src={claim.devices?.image_url}
+                  src={resolveDeviceImage({
+                    id: claim.device_id,
+                    brand: claim.devices?.brand,
+                    model: claim.devices?.model,
+                    image_url: claim.devices?.image_url,
+                  })}
                   alt={title}
                   size="md"
                 />

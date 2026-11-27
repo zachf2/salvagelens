@@ -162,7 +162,6 @@ export class VisionService {
         teardown_steps: scan.teardown_steps,
         location,
         scan_payload: scan,
-        image_url: null,
       })
       .select('id')
       .single();

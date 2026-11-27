@@ -1,9 +1,9 @@
 'use client';
 
-import { PhotoIcon } from '@heroicons/react/24/outline';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { cn } from '@/lib/cn';
+import { DEVICE_FALLBACK_IMAGE } from '@/lib/device-images';
 
 type DeviceThumbnailProps = {
   src?: string | null;
@@ -24,8 +24,12 @@ export function DeviceThumbnail({
   className,
   size = 'md',
 }: DeviceThumbnailProps) {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
+  const preferred = src?.trim() || DEVICE_FALLBACK_IMAGE;
+  const [current, setCurrent] = useState(preferred);
+
+  useEffect(() => {
+    setCurrent(preferred);
+  }, [preferred]);
 
   return (
     <div
@@ -35,26 +39,19 @@ export function DeviceThumbnail({
         className,
       )}
     >
-      {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element -- seeded/public Storage URLs; avoid remotePatterns churn
-        <img
-          src={src!}
-          alt={alt}
-          className="h-full w-full object-cover"
-          loading="lazy"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <div
-          className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted"
-          aria-hidden={!alt}
-          role="img"
-          aria-label={alt ? `${alt} placeholder` : undefined}
-        >
-          <PhotoIcon className="h-8 w-8 opacity-60" />
-          <span className="text-xs">No photo</span>
-        </div>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- local /devices assets + optional Storage URLs */}
+      <img
+        key={current}
+        src={current}
+        alt={alt}
+        className="h-full w-full object-cover"
+        loading="lazy"
+        onError={() => {
+          if (current !== DEVICE_FALLBACK_IMAGE) {
+            setCurrent(DEVICE_FALLBACK_IMAGE);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -3,8 +3,7 @@
 import { DeviceScanSchema, type DeviceScan } from '@salvagelens/shared';
 import { useEffect, useMemo, useState } from 'react';
 
-import { DEVICE_SELECT, normalizeDevice, type DeviceRow } from '@/lib/devices';
-import { createClient } from '@/lib/supabase/client';
+import { loadDeviceById, type DeviceRow } from '@/lib/devices';
 import { useScannerStore } from '@/stores/scanner-store';
 
 export function useDeviceScan(deviceId: string): {
@@ -20,26 +19,20 @@ export function useDeviceScan(deviceId: string): {
     let cancelled = false;
     async function load() {
       try {
-        const supabase = createClient();
-        const { data, error: queryError } = await supabase
-          .from('devices')
-          .select(DEVICE_SELECT)
-          .eq('id', deviceId)
-          .maybeSingle();
-
+        const { device: row, error: queryError } = await loadDeviceById(deviceId);
         if (cancelled) {
           return;
         }
         if (queryError) {
-          setError(queryError.message);
+          setError(queryError);
           return;
         }
-        if (!data) {
+        if (!row) {
           setError('Device not found.');
           return;
         }
         setError(null);
-        setDevice(normalizeDevice(data));
+        setDevice(row);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load device');

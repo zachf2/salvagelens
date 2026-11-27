@@ -13,6 +13,7 @@ import { TrustPanel } from '@/components/trust/TrustPanel';
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { Panel } from '@/components/ui/panel';
+import { resolveDeviceImage } from '@/lib/device-images';
 import { deviceTitle } from '@/lib/devices';
 import { createClient } from '@/lib/supabase/client';
 import { useDeviceScan } from '@/lib/use-device-scan';
@@ -101,7 +102,7 @@ export default function DeviceDetailPage() {
       {backButton}
 
       <DeviceThumbnail
-        src={device.image_url}
+        src={resolveDeviceImage(device)}
         alt={deviceTitle(device)}
         size="lg"
       />

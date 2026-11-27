@@ -9,10 +9,12 @@ import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { ListState } from '@/components/ui/list-state';
 import { Panel } from '@/components/ui/panel';
+import { resolveDeviceImage } from '@/lib/device-images';
 import {
   DEVICE_SELECT_LIST,
+  DEVICE_SELECT_LIST_NO_IMAGE,
   deviceTitle,
-  normalizeDevice,
+  loadDeviceRows,
   type DeviceRow,
 } from '@/lib/devices';
 import { HAZARD_LABEL } from '@/lib/hazard';
@@ -56,22 +58,27 @@ export function MyInventory() {
         return;
       }
 
-      const { data, error: queryError } = await supabase
-        .from('devices')
-        .select(DEVICE_SELECT_LIST)
-        .eq('donor_id', uid)
-        .neq('status', 'HANDED_OFF')
-        .order('created_at', { ascending: false });
+      const { rows, error: queryError } = await loadDeviceRows(
+        (columns) =>
+          supabase
+            .from('devices')
+            .select(columns)
+            .eq('donor_id', uid)
+            .neq('status', 'HANDED_OFF')
+            .order('created_at', { ascending: false }),
+        DEVICE_SELECT_LIST,
+        DEVICE_SELECT_LIST_NO_IMAGE,
+      );
 
       if (cancelled) {
         return;
       }
       if (queryError) {
-        setError(queryError.message);
+        setError(queryError);
         setLoading(false);
         return;
       }
-      setDevices((data ?? []).map((row) => normalizeDevice(row)));
+      setDevices(rows);
       setLoading(false);
     }
 
@@ -163,7 +170,7 @@ export function MyInventory() {
                   }
                 >
                   <DeviceThumbnail
-                    src={device.image_url}
+                    src={resolveDeviceImage(device)}
                     alt={deviceTitle(device)}
                     size="md"
                   />
@@ -231,7 +238,7 @@ export function MyInventory() {
                 >
                   <Link href={`/devices/${device.id}`} className="block space-y-3">
                     <DeviceThumbnail
-                      src={device.image_url}
+                      src={resolveDeviceImage(device)}
                       alt={deviceTitle(device)}
                       size="md"
                     />

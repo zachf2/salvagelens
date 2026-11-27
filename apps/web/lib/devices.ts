@@ -1,7 +1,9 @@
 import { HazardTierSchema, type HazardTier } from '@salvagelens/shared';
 import { z } from 'zod';
 
+import { isMissingImageUrlColumnError } from '@/lib/device-images';
 import { parseGeographyPoint, type LatLng } from '@/lib/geo';
+import { createClient } from '@/lib/supabase/client';
 
 export const DeviceRowSchema = z.object({
   id: z.string().uuid(),
@@ -52,11 +54,47 @@ export type DeviceRow = {
   latLng: LatLng | null;
 };
 
-export const DEVICE_SELECT =
-  'id, brand, model, hazard_tier, status, weight_kg, value_usd, teardown_steps, scan_payload, location, created_at, donor_id, image_url, profiles!devices_donor_id_fkey(display_name, role)';
+const PROFILE_EMBED =
+  'profiles!devices_donor_id_fkey(display_name, role)';
 
-export const DEVICE_SELECT_LIST =
-  'id, brand, model, hazard_tier, status, weight_kg, value_usd, location, created_at, donor_id, image_url, profiles!devices_donor_id_fkey(display_name, role)';
+export const DEVICE_SELECT = [
+  'id',
+  'brand',
+  'model',
+  'hazard_tier',
+  'status',
+  'weight_kg',
+  'value_usd',
+  'teardown_steps',
+  'scan_payload',
+  'location',
+  'created_at',
+  'donor_id',
+  'image_url',
+  PROFILE_EMBED,
+].join(', ');
+
+export const DEVICE_SELECT_LIST = [
+  'id',
+  'brand',
+  'model',
+  'hazard_tier',
+  'status',
+  'weight_kg',
+  'value_usd',
+  'location',
+  'created_at',
+  'donor_id',
+  'image_url',
+  PROFILE_EMBED,
+].join(', ');
+
+/** Same selects without image_url — used until hosted migration lands. */
+export const DEVICE_SELECT_NO_IMAGE = DEVICE_SELECT.replace(', image_url', '');
+export const DEVICE_SELECT_LIST_NO_IMAGE = DEVICE_SELECT_LIST.replace(
+  ', image_url',
+  '',
+);
 
 export function normalizeDevice(row: unknown): DeviceRow {
   const parsed = DeviceRowSchema.parse(row);
@@ -99,6 +137,54 @@ export function formatScanTime(iso?: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
+}
+
+type QueryResult = {
+  data: unknown;
+  error: { message: string } | null;
+};
+
+export async function loadDeviceRows(
+  run: (columns: string) => PromiseLike<QueryResult>,
+  columnsWithImage: string,
+  columnsWithoutImage: string,
+): Promise<{ rows: DeviceRow[]; error: string | null }> {
+  const first = await run(columnsWithImage);
+  if (!first.error) {
+    const list = Array.isArray(first.data)
+      ? first.data
+      : first.data
+        ? [first.data]
+        : [];
+    return { rows: list.map((row) => normalizeDevice(row)), error: null };
+  }
+  if (!isMissingImageUrlColumnError(first.error.message)) {
+    return { rows: [], error: first.error.message };
+  }
+  const second = await run(columnsWithoutImage);
+  if (second.error) {
+    return { rows: [], error: second.error.message };
+  }
+  const list = Array.isArray(second.data)
+    ? second.data
+    : second.data
+      ? [second.data]
+      : [];
+  return { rows: list.map((row) => normalizeDevice(row)), error: null };
+}
+
+export async function loadDeviceById(
+  deviceId: string,
+): Promise<{ device: DeviceRow | null; error: string | null }> {
+  const supabase = createClient();
+  const run = (columns: string) =>
+    supabase.from('devices').select(columns).eq('id', deviceId).maybeSingle();
+
+  const result = await loadDeviceRows(run, DEVICE_SELECT, DEVICE_SELECT_NO_IMAGE);
+  if (result.error) {
+    return { device: null, error: result.error };
+  }
+  return { device: result.rows[0] ?? null, error: null };
 }
 
 export const DepotRowSchema = z.object({
