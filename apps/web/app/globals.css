@@ -37,12 +37,14 @@
   --success-foreground: oklch(0.985 0 0);
 
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --content-max: 68rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent);
@@ -67,6 +69,63 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Dotted grid with a soft edge fade, tuned for the light theme. */
+.app-atmosphere {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-atmosphere::before {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--foreground) 18%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 40%,
+    #000 20%,
+    transparent 75%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 40%,
+    #000 20%,
+    transparent 75%
+  );
+}
+
+.app-shell {
+  --sidebar-width: 15rem;
+}
+
+.app-shell[data-collapsed='true'] {
+  --sidebar-width: 4rem;
+}
+
+.app-sidebar {
+  width: var(--sidebar-width);
+  transition: width 200ms var(--ease-out);
+}
+
+.app-main {
+  padding-left: var(--sidebar-width);
+  transition: padding-left 200ms var(--ease-out);
+}
+
+.app-bleed {
+  left: var(--sidebar-width);
+  transition: left 200ms var(--ease-out);
 }
 
 /* Hard ban: neutralize any gradient utilities if they appear */
@@ -96,11 +155,30 @@ body {
   .app-frame {
     @apply mx-auto w-full max-w-app px-4;
   }
+
+  .hover-arrow {
+    display: block;
+    height: 1rem;
+    width: 1rem;
+    flex: none;
+    margin-left: 0.45rem;
+    opacity: 0;
+    transform: translateX(-0.45rem);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 180ms var(--ease-out);
+  }
+
+  .group:hover .hover-arrow,
+  .group:focus-within .hover-arrow {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /* Route + micro-motion (ease-out; reduced-motion safe) */
 .route-slide {
-  animation: route-slide-in 280ms var(--ease-out) both;
+  animation: route-slide-in 280ms var(--ease-out);
 }
 
 @keyframes route-slide-in {
@@ -203,6 +281,13 @@ body {
   .route-slide {
     opacity: 1;
     transform: none;
+  }
+
+  .hover-arrow,
+  .app-sidebar,
+  .app-main,
+  .app-bleed {
+    transition: none;
   }
 }
 

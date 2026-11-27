@@ -1,12 +1,14 @@
 'use client';
 
+import { ArrowLeftStartOnRectangleIcon, ArrowRightEndOnRectangleIcon } from '@heroicons/react/24/outline';
 import { Button } from '@heroui/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/cn';
 
-export function AuthMenu() {
+export function AuthMenu({ collapsed = false }: { collapsed?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -37,13 +39,18 @@ export function AuthMenu() {
   }, []);
 
   if (!ready) {
-    return <span className="inline-block h-8 w-16 shrink-0" aria-hidden />;
+    return <span className="inline-block h-8 w-full" aria-hidden />;
   }
 
   if (!email) {
     return (
-      <Button size="sm" className="shrink-0" onPress={() => router.push('/login')}>
-        Sign in
+      <Button
+        size="sm"
+        className="w-full min-w-0"
+        onPress={() => router.push('/login')}
+      >
+        <ArrowRightEndOnRectangleIcon className="h-5 w-5 shrink-0" aria-hidden />
+        <span className={cn(collapsed && 'sr-only')}>Sign in</span>
       </Button>
     );
   }
@@ -56,12 +63,18 @@ export function AuthMenu() {
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <span className="hidden max-w-[10rem] truncate text-sm text-muted sm:inline" title={email}>
+    <div className="flex flex-col gap-2">
+      <span className={cn('truncate px-1 text-xs text-muted', collapsed && 'sr-only')} title={email}>
         {label}
       </span>
-      <Button size="sm" variant="secondary" onPress={() => void signOut()}>
-        Sign out
+      <Button
+        size="sm"
+        variant="secondary"
+        className="w-full min-w-0"
+        onPress={() => void signOut()}
+      >
+        <ArrowLeftStartOnRectangleIcon className="h-5 w-5 shrink-0" aria-hidden />
+        <span className={cn(collapsed && 'sr-only')}>Sign out</span>
       </Button>
     </div>
   );

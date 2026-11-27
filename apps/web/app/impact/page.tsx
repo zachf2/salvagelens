@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { ImpactLeaderboard } from '@/components/impact/ImpactLeaderboard';
-import { EnablePushButton } from '@/components/push/EnablePushButton';
-import { Panel } from '@/components/ui/panel';
 
 export default function ImpactPage(): ReactNode {
   return (
@@ -16,13 +14,6 @@ export default function ImpactPage(): ReactNode {
         </p>
       </div>
       <ImpactLeaderboard />
-      <Panel className="space-y-3 p-5">
-        <h2 className="text-lg font-semibold text-foreground">Alerts</h2>
-        <p className="text-sm text-muted">
-          Wishlist owners should enable push before the matching demo.
-        </p>
-        <EnablePushButton />
-      </Panel>
     </section>
   );
 }

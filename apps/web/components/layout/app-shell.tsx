@@ -1,7 +1,12 @@
-import type { ReactNode } from 'react';
+'use client';
 
-import { MobileTabBar } from '@/components/layout/mobile-tab-bar';
-import { SiteHeader } from '@/components/layout/site-header';
+import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+
+import { AppSidebar } from '@/components/layout/app-sidebar';
+
+const STORAGE_KEY = 'salvagelens.sidebar';
 
 type AppShellProps = {
   children: ReactNode;
@@ -10,19 +15,37 @@ type AppShellProps = {
 };
 
 export function AppShell({ children, fullBleed = false }: AppShellProps) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(STORAGE_KEY) === 'collapsed');
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
+  }, [collapsed, ready]);
+
+  if (pathname === '/') {
+    return (
+      <div className="app-atmosphere min-h-screen bg-background text-foreground">{children}</div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <div
-        className={
-          fullBleed
-            ? ''
-            : 'app-frame pb-24 pt-6 md:pb-10 md:pt-20'
-        }
-      >
-        {children}
+    <div
+      className="app-atmosphere app-shell min-h-screen bg-background text-foreground"
+      data-collapsed={collapsed ? 'true' : 'false'}
+    >
+      <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} />
+      <div className="app-main">
+        <div className={fullBleed ? '' : 'px-4 py-6 md:px-8 md:py-8'}>{children}</div>
       </div>
-      <MobileTabBar />
     </div>
   );
 }
