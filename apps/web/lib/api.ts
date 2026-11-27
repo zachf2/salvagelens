@@ -79,6 +79,19 @@ export async function postClaim(
   );
 }
 
+export async function completeClaim(
+  accessToken: string,
+  claimId: string,
+  pin: string,
+): Promise<{ ok: true }> {
+  return apiFetch(
+    `/api/v1/claims/${claimId}/complete`,
+    { method: 'POST', body: JSON.stringify({ pin }) },
+    z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
 export async function postPushSubscribe(
   accessToken: string,
   body: PushSubscription,

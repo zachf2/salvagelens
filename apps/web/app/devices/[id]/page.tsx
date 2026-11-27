@@ -5,12 +5,16 @@ import { Button, Chip } from '@heroui/react';
 import type { SalvageablePart } from '@salvagelens/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
 import { HazardLockoutBanner } from '@/components/scan/HazardLockoutBanner';
+import { TrustPanel } from '@/components/trust/TrustPanel';
+import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { Panel } from '@/components/ui/panel';
+import { deviceTitle } from '@/lib/devices';
+import { createClient } from '@/lib/supabase/client';
 import { useDeviceScan } from '@/lib/use-device-scan';
 
 export default function DeviceDetailPage() {
@@ -19,22 +23,37 @@ export default function DeviceDetailPage() {
   const deviceId = params.id;
   const { device, scan, error } = useDeviceScan(deviceId);
   const [lockoutOpen, setLockoutOpen] = useState(true);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [routeBusy, setRouteBusy] = useState(false);
+  const [routeError, setRouteError] = useState<string | null>(null);
 
-  const backToCatalog = (
+  useEffect(() => {
+    const supabase = createClient();
+    void supabase.auth.getSession().then(({ data }) => {
+      setViewerId(data.session?.user.id ?? null);
+    });
+  }, []);
+
+  const isOwner = Boolean(device?.donor_id && viewerId && device.donor_id === viewerId);
+  const backHref = device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? '/inventory' : '/catalog';
+  const backLabel =
+    device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? 'Back to inventory' : 'Back to catalog';
+
+  const backButton = (
     <Button
       variant="ghost"
       className="-ml-3 w-auto"
-      onPress={() => router.push('/catalog')}
+      onPress={() => router.push(backHref)}
     >
       <ArrowLeftIcon aria-hidden />
-      Back to catalog
+      {backLabel}
     </Button>
   );
 
   if (error) {
     return (
       <section className="space-y-4">
-        {backToCatalog}
+        {backButton}
         <Panel className="p-5 text-sm text-danger" role="alert">
           {error}
         </Panel>
@@ -45,13 +64,28 @@ export default function DeviceDetailPage() {
   if (!device || !scan) {
     return (
       <section className="space-y-4">
-        {backToCatalog}
+        {backButton}
         <Panel className="p-5 text-sm text-muted">Loading device…</Panel>
       </section>
     );
   }
 
   const isLockout = scan.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT';
+
+  async function routeToDepot(id: string) {
+    setRouteBusy(true);
+    setRouteError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('route_device_to_depot', {
+      p_device_id: id,
+    });
+    setRouteBusy(false);
+    if (rpcError) {
+      setRouteError(rpcError.message);
+      return;
+    }
+    router.push(`/depots?from=lockout&device=${encodeURIComponent(id)}`);
+  }
 
   return (
     <section className="space-y-5">
@@ -64,7 +98,13 @@ export default function DeviceDetailPage() {
         />
       ) : null}
 
-      {backToCatalog}
+      {backButton}
+
+      <DeviceThumbnail
+        src={device.image_url}
+        alt={deviceTitle(device)}
+        size="lg"
+      />
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +116,19 @@ export default function DeviceDetailPage() {
         <h1 className="text-2xl font-semibold tracking-tight break-words text-foreground sm:text-3xl">
           {scan.brand} {scan.model}
         </h1>
+        <p className="text-sm text-muted">
+          Owner: <span className="font-medium text-foreground">{device.owner_name}</span>
+          {device.owner_role ? ` · ${device.owner_role}` : ''}
+        </p>
       </div>
+
+      <TrustPanel
+        ownerName={device.owner_name}
+        ownerRole={device.owner_role}
+        scannedAt={device.created_at}
+        hazardTier={scan.hazard_tier}
+        deviceId={device.id}
+      />
 
       <section className="space-y-3" aria-labelledby="key-figures">
         <h2 id="key-figures" className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
@@ -166,16 +218,23 @@ export default function DeviceDetailPage() {
       {isLockout || device.status === 'AVAILABLE' ? (
         <Panel className="flex flex-wrap items-center gap-3 p-5">
           {isLockout ? (
-            <Button
-              onPress={() =>
-                router.push(`/depots?from=lockout&device=${encodeURIComponent(device.id)}`)
-              }
-            >
-              Route to depot
-            </Button>
+            isOwner ? (
+              <Button isPending={routeBusy} onPress={() => void routeToDepot(device.id)}>
+                Route to depot
+              </Button>
+            ) : (
+              <p className="text-sm text-muted">
+                Only the owner can route this lockout to a depot.
+              </p>
+            )
           ) : (
             <ClaimButton deviceId={device.id} />
           )}
+          {routeError ? (
+            <p className="w-full text-sm text-danger" role="alert">
+              {routeError}
+            </p>
+          ) : null}
         </Panel>
       ) : null}
     </section>

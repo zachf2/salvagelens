@@ -15,6 +15,15 @@ export const DeviceRowSchema = z.object({
   scan_payload: z.unknown().nullable().optional(),
   location: z.unknown().nullable().optional(),
   created_at: z.string().optional(),
+  donor_id: z.string().uuid().optional(),
+  image_url: z.string().nullable().optional(),
+  profiles: z
+    .object({
+      display_name: z.string().nullable().optional(),
+      role: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type DeviceStatus =
@@ -36,11 +45,24 @@ export type DeviceRow = {
   scan_payload?: unknown | null;
   location?: unknown | null;
   created_at?: string;
+  donor_id?: string;
+  image_url?: string | null;
+  owner_name: string;
+  owner_role?: string | null;
   latLng: LatLng | null;
 };
 
+export const DEVICE_SELECT =
+  'id, brand, model, hazard_tier, status, weight_kg, value_usd, teardown_steps, scan_payload, location, created_at, donor_id, image_url, profiles!devices_donor_id_fkey(display_name, role)';
+
+export const DEVICE_SELECT_LIST =
+  'id, brand, model, hazard_tier, status, weight_kg, value_usd, location, created_at, donor_id, image_url, profiles!devices_donor_id_fkey(display_name, role)';
+
 export function normalizeDevice(row: unknown): DeviceRow {
   const parsed = DeviceRowSchema.parse(row);
+  const ownerName =
+    parsed.profiles?.display_name?.trim() ||
+    (parsed.donor_id ? 'Community donor' : 'Unknown owner');
   return {
     id: parsed.id,
     brand: parsed.brand,
@@ -53,8 +75,30 @@ export function normalizeDevice(row: unknown): DeviceRow {
     scan_payload: parsed.scan_payload,
     location: parsed.location,
     created_at: parsed.created_at,
+    donor_id: parsed.donor_id,
+    image_url: parsed.image_url,
+    owner_name: ownerName,
+    owner_role: parsed.profiles?.role ?? null,
     latLng: parseGeographyPoint(parsed.location),
   };
+}
+
+export function deviceTitle(device: DeviceRow): string {
+  return `${device.brand} ${device.model}`.trim();
+}
+
+export function formatScanTime(iso?: string): string {
+  if (!iso) {
+    return 'Scan time unknown';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'Scan time unknown';
+  }
+  return date.toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 export const DepotRowSchema = z.object({

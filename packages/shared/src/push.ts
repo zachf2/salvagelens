@@ -9,3 +9,28 @@ export const PushSubscriptionSchema = z.object({
 });
 
 export type PushSubscription = z.infer<typeof PushSubscriptionSchema>;
+
+export const PushNotificationKindSchema = z.enum([
+  'match',
+  'claim_on_yours',
+  'claim_expiring',
+  'depot_reminder',
+]);
+
+export type PushNotificationKind = z.infer<typeof PushNotificationKindSchema>;
+
+export const PushNotificationPayloadSchema = z.object({
+  kind: PushNotificationKindSchema,
+  title: z.string(),
+  body: z.string(),
+  device_id: z.string().uuid().optional(),
+  claim_id: z.string().uuid().optional(),
+  url: z.string().optional(),
+  org_name: z.string().optional(),
+  part_label: z.string().optional(),
+  similarity: z.number().optional(),
+});
+
+export type PushNotificationPayload = z.infer<
+  typeof PushNotificationPayloadSchema
+>;

@@ -1,0 +1,266 @@
+'use client';
+
+import { Button, Chip } from '@heroui/react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+
+import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
+import { HazardChip } from '@/components/ui/hazard-chip';
+import { ListState } from '@/components/ui/list-state';
+import { Panel } from '@/components/ui/panel';
+import {
+  DEVICE_SELECT_LIST,
+  deviceTitle,
+  normalizeDevice,
+  type DeviceRow,
+} from '@/lib/devices';
+import { HAZARD_LABEL } from '@/lib/hazard';
+import { useOnlineStatus } from '@/lib/network';
+import { createClient } from '@/lib/supabase/client';
+
+function pieceDescription(device: DeviceRow): string {
+  const status = device.status
+    .toLowerCase()
+    .replaceAll('_', ' ')
+    .replace(/^\w/, (letter) => letter.toUpperCase());
+  return `${status} · ${HAZARD_LABEL[device.hazard_tier]} · Owner: ${device.owner_name}`;
+}
+
+export function MyInventory() {
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get('device');
+  const online = useOnlineStatus();
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+
+    async function load() {
+      setError(null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const uid = sessionData.session?.user.id ?? null;
+      if (cancelled) {
+        return;
+      }
+      setUserId(uid);
+      if (!uid) {
+        setDevices([]);
+        setLoading(false);
+        setError('Sign in to see your inventory.');
+        return;
+      }
+
+      const { data, error: queryError } = await supabase
+        .from('devices')
+        .select(DEVICE_SELECT_LIST)
+        .eq('donor_id', uid)
+        .neq('status', 'HANDED_OFF')
+        .order('created_at', { ascending: false });
+
+      if (cancelled) {
+        return;
+      }
+      if (queryError) {
+        setError(queryError.message);
+        setLoading(false);
+        return;
+      }
+      setDevices((data ?? []).map((row) => normalizeDevice(row)));
+      setLoading(false);
+    }
+
+    void load();
+
+    const channel = supabase
+      .channel('devices-inventory')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'devices' },
+        () => {
+          void load();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  async function withdraw(deviceId: string) {
+    setBusyId(deviceId);
+    setError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('withdraw_device', {
+      p_device_id: deviceId,
+    });
+    setBusyId(null);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setDevices((prev) => prev.filter((d) => d.id !== deviceId));
+  }
+
+  async function completeDropoff(deviceId: string) {
+    setBusyId(deviceId);
+    setError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('complete_depot_dropoff', {
+      p_device_id: deviceId,
+    });
+    setBusyId(null);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setDevices((prev) => prev.filter((d) => d.id !== deviceId));
+  }
+
+  const lockouts = devices.filter((d) => d.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT');
+  const others = devices.filter((d) => d.hazard_tier !== 'HIGH_VOLTAGE_LOCKOUT');
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          My devices
+        </h1>
+        <p className="mt-2 max-w-xl text-sm text-muted">
+          Your inventory, including high-voltage lockouts that route to certified depots.
+          Completed handoffs are archived off this list.
+        </p>
+      </div>
+
+      <ListState
+        online={online}
+        error={error}
+        loading={loading}
+        empty={!loading && !error && devices.length === 0 && Boolean(userId)}
+        emptyMessage="No live devices yet. Scan something to add it."
+      />
+
+      {lockouts.length > 0 ? (
+        <section className="space-y-3" aria-labelledby="lockouts-heading">
+          <h2 id="lockouts-heading" className="text-lg font-semibold text-foreground">
+            Lockouts → depot
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {lockouts.map((device) => (
+              <li key={device.id}>
+                <Panel
+                  className={
+                    highlightId === device.id
+                      ? 'flex h-full flex-col gap-3 p-4 ring-2 ring-accent'
+                      : 'flex h-full flex-col gap-3 p-4'
+                  }
+                >
+                  <DeviceThumbnail
+                    src={device.image_url}
+                    alt={deviceTitle(device)}
+                    size="md"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <HazardChip tier={device.hazard_tier} />
+                    <Chip size="sm" variant="secondary">
+                      {device.status}
+                    </Chip>
+                  </div>
+                  <Link href={`/devices/${device.id}`} className="text-lg font-semibold text-foreground">
+                    {deviceTitle(device)}
+                  </Link>
+                  <p className="text-sm text-muted">{pieceDescription(device)}</p>
+                  <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                    {device.status !== 'DROPOFF_ROUTED' ? (
+                      <Button
+                        size="sm"
+                        onPress={() => {
+                          window.location.href = `/depots?from=lockout&device=${encodeURIComponent(device.id)}`;
+                        }}
+                      >
+                        Route to depot
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        isPending={busyId === device.id}
+                        onPress={() => void completeDropoff(device.id)}
+                      >
+                        Mark dropped off
+                      </Button>
+                    )}
+                    {device.status === 'AVAILABLE' ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isPending={busyId === device.id}
+                        onPress={() => void withdraw(device.id)}
+                      >
+                        Withdraw
+                      </Button>
+                    ) : null}
+                  </div>
+                </Panel>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {others.length > 0 ? (
+        <section className="space-y-3" aria-labelledby="mine-heading">
+          <h2 id="mine-heading" className="text-lg font-semibold text-foreground">
+            Claimable & claimed
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {others.map((device) => (
+              <li key={device.id}>
+                <Panel
+                  className={
+                    highlightId === device.id
+                      ? 'flex h-full flex-col gap-3 p-4 ring-2 ring-accent'
+                      : 'flex h-full flex-col gap-3 p-4'
+                  }
+                >
+                  <Link href={`/devices/${device.id}`} className="block space-y-3">
+                    <DeviceThumbnail
+                      src={device.image_url}
+                      alt={deviceTitle(device)}
+                      size="md"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <HazardChip tier={device.hazard_tier} />
+                      <Chip size="sm" variant="secondary">
+                        {device.status}
+                      </Chip>
+                    </div>
+                    <h3 className="text-lg font-semibold text-foreground">{deviceTitle(device)}</h3>
+                    <p className="text-sm text-muted">{pieceDescription(device)}</p>
+                  </Link>
+                  {device.status === 'AVAILABLE' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="self-start"
+                      isPending={busyId === device.id}
+                      onPress={() => void withdraw(device.id)}
+                    >
+                      Withdraw
+                    </Button>
+                  ) : null}
+                </Panel>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

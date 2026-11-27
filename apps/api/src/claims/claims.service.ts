@@ -17,6 +17,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 import type { AuthUser } from '../auth/auth-user';
+import { PushService } from '../push/push.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 const CreateClaimRpcRowSchema = z.object({
@@ -51,7 +52,10 @@ export class ClaimsService {
   private static readonly MAX_ATTEMPTS = 5;
   private static readonly WINDOW_MS = 15 * 60 * 1000;
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly pushService: PushService,
+  ) {}
 
   async create(user: AuthUser, body: ClaimCreateRequest): Promise<ClaimDTO> {
     const client = this.supabase.asUser(user.accessToken);
@@ -77,6 +81,14 @@ export class ClaimsService {
       .select('id, device_id, claimer_id, status, expires_at, created_at')
       .eq('id', parsed.data.claim_id)
       .maybeSingle();
+
+    void this.notifyDonorOfClaim(body.device_id, parsed.data.claim_id).catch(
+      (err: unknown) => {
+        this.logger.warn(
+          `claim_on_yours push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      },
+    );
 
     if (claimErr || !claimRow) {
       // RPC succeeded; synthesize DTO from known fields.
@@ -212,6 +224,8 @@ export class ClaimsService {
   @Cron('*/15 * * * *')
   async handleExpiryCron(): Promise<void> {
     try {
+      await this.notifyExpiringClaims();
+      await this.notifyDepotReminders();
       const result = await this.expireActiveClaims();
       if (result.released > 0) {
         this.logger.log(`Expired ${result.released} claim(s)`);
@@ -276,6 +290,93 @@ export class ClaimsService {
   /** Test helper: verify PIN against hash (mirrors complete path). */
   async verifyPin(pin: string, hash: string): Promise<boolean> {
     return bcrypt.compare(pin, hash);
+  }
+
+  private async notifyDonorOfClaim(
+    deviceId: string,
+    claimId: string,
+  ): Promise<void> {
+    const { data: device } = await this.supabase.admin
+      .from('devices')
+      .select('donor_id, brand, model')
+      .eq('id', deviceId)
+      .maybeSingle();
+
+    if (!device?.donor_id) {
+      return;
+    }
+
+    const label = `${device.brand ?? 'Device'} ${device.model ?? ''}`.trim();
+    await this.pushService.sendNotification(device.donor_id, {
+      kind: 'claim_on_yours',
+      title: 'Someone claimed your device',
+      body: `${label} has an active claim. Meet for handoff.`,
+      device_id: deviceId,
+      claim_id: claimId,
+      url: `/inventory?device=${encodeURIComponent(deviceId)}`,
+    });
+  }
+
+  /** Remind donors with lockouts still marked DROPOFF_ROUTED after 24h. */
+  private async notifyDepotReminders(): Promise<void> {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await this.supabase.admin
+      .from('devices')
+      .select('id, donor_id, brand, model')
+      .eq('status', 'DROPOFF_ROUTED')
+      .eq('hazard_tier', 'HIGH_VOLTAGE_LOCKOUT')
+      .lt('created_at', cutoff);
+
+    if (error) {
+      this.logger.warn(`Depot-reminder query failed: ${error.message}`);
+      return;
+    }
+
+    for (const row of data ?? []) {
+      const deviceId = z.string().uuid().parse(row.id);
+      const donorId = z.string().uuid().parse(row.donor_id);
+      const label = `${row.brand ?? 'Device'} ${row.model ?? ''}`.trim();
+      await this.pushService.sendNotification(donorId, {
+        kind: 'depot_reminder',
+        title: 'Depot drop-off reminder',
+        body: `${label} is still marked for certified drop-off.`,
+        device_id: deviceId,
+        url: `/depots?from=lockout&device=${encodeURIComponent(deviceId)}`,
+      });
+    }
+  }
+
+  /** Remind claimers whose ACTIVE claim expires within 2 hours. */
+  private async notifyExpiringClaims(): Promise<void> {
+    const now = Date.now();
+    const soon = new Date(now + 2 * 60 * 60 * 1000).toISOString();
+    const nowIso = new Date(now).toISOString();
+
+    const { data, error } = await this.supabase.admin
+      .from('claims')
+      .select('id, device_id, claimer_id, expires_at')
+      .eq('status', 'ACTIVE')
+      .gt('expires_at', nowIso)
+      .lte('expires_at', soon);
+
+    if (error) {
+      this.logger.warn(`Expiring-claim query failed: ${error.message}`);
+      return;
+    }
+
+    for (const row of data ?? []) {
+      const claimId = z.string().uuid().parse(row.id);
+      const deviceId = z.string().uuid().parse(row.device_id);
+      const claimerId = z.string().uuid().parse(row.claimer_id);
+      await this.pushService.sendNotification(claimerId, {
+        kind: 'claim_expiring',
+        title: 'Claim expiring soon',
+        body: 'Your claim expires within 2 hours. Complete handoff or it will release.',
+        device_id: deviceId,
+        claim_id: claimId,
+        url: `/claims?device=${encodeURIComponent(deviceId)}`,
+      });
+    }
   }
 
   private assertRateLimit(claimId: string): void {

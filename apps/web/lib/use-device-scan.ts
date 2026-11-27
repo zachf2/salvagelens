@@ -3,7 +3,7 @@
 import { DeviceScanSchema, type DeviceScan } from '@salvagelens/shared';
 import { useEffect, useMemo, useState } from 'react';
 
-import { normalizeDevice, type DeviceRow } from '@/lib/devices';
+import { DEVICE_SELECT, normalizeDevice, type DeviceRow } from '@/lib/devices';
 import { createClient } from '@/lib/supabase/client';
 import { useScannerStore } from '@/stores/scanner-store';
 
@@ -23,9 +23,7 @@ export function useDeviceScan(deviceId: string): {
         const supabase = createClient();
         const { data, error: queryError } = await supabase
           .from('devices')
-          .select(
-            'id, brand, model, hazard_tier, status, weight_kg, value_usd, teardown_steps, scan_payload, location, created_at',
-          )
+          .select(DEVICE_SELECT)
           .eq('id', deviceId)
           .maybeSingle();
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 
 import { EnablePushButton } from '@/components/push/EnablePushButton';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
@@ -10,7 +11,11 @@ export default function SettingsPage(): ReactNode {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Settings</h1>
         <p className="mt-2 max-w-xl text-sm text-muted">
-          Appearance and alerts for this browser.
+          Appearance and alerts for this browser. Profile and sign out live under{' '}
+          <Link href="/account" className="text-accent">
+            Account
+          </Link>
+          .
         </p>
       </div>
 

@@ -189,7 +189,7 @@ set
 -- ---------------------------------------------------------------------------
 insert into public.devices (
   id, donor_id, brand, model, hazard_tier, status, weight_kg, value_usd,
-  teardown_steps, location, scan_payload
+  teardown_steps, location, scan_payload, image_url
 )
 values
   (
@@ -232,7 +232,8 @@ values
       ],
       "ifixit_guide_url":null,
       "estimated_total_value_usd":18
-    }'::jsonb
+    }'::jsonb,
+    'https://images.unsplash.com/photo-1606904828453-e277f4090dd9?auto=format&fit=crop&w=800&q=80'
   ),
   (
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
@@ -256,7 +257,8 @@ values
       "teardown_steps":[],
       "ifixit_guide_url":null,
       "estimated_total_value_usd":0
-    }'::jsonb
+    }'::jsonb,
+    'https://images.unsplash.com/photo-1574269909862-7e1d70bb8078?auto=format&fit=crop&w=800&q=80'
   )
 on conflict (id) do update
 set
@@ -269,7 +271,8 @@ set
   value_usd = excluded.value_usd,
   teardown_steps = excluded.teardown_steps,
   location = excluded.location,
-  scan_payload = excluded.scan_payload;
+  scan_payload = excluded.scan_payload,
+  image_url = excluded.image_url;
 
 delete from public.inferred_parts where device_id in ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
 
@@ -338,6 +341,274 @@ values
     'Recycling Centre Waterloo',
     '925 Erb Street West, Waterloo, ON',
     extensions.st_setsrid(extensions.st_makepoint(-80.5685, 43.4635), 4326)::extensions.geography,
+    true
+  );
+
+-- Reminder: Waterloo Robotics owner must Enable Push in the PWA before the matching demo fires Web Push.
+
+-- ---------------------------------------------------------------------------
+-- Real-app enrichment: more catalog devices, lockouts (owner-only), depots,
+-- wishlists. Reuses existing 768-d embeddings for similar part labels.
+-- ---------------------------------------------------------------------------
+
+-- Extra wishlist (harvester / repair org style)
+insert into public.wishlists (
+  id, org_name, part_query, embedding, pickup_location, radius_m, owner_id, push_enabled
+)
+values
+  (
+    'dddddddd-dddd-4ddd-8ddd-dddddddd0001',
+    'Velocity Cycle Hackers',
+    'Brushless motors and lithium battery packs for e-bike salvage',
+    (select embedding from public.wishlists where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    extensions.st_setsrid(extensions.st_makepoint(-80.5120, 43.4555), 4326)::extensions.geography,
+    22000,
+    '33333333-3333-4333-8333-333333333333',
+    false
+  ),
+  (
+    'dddddddd-dddd-4ddd-8ddd-dddddddd0002',
+    'Laurier Maker Lab',
+    'Sensors, PCBs, and small displays for student builds',
+    (select embedding from public.wishlists where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+    extensions.st_setsrid(extensions.st_makepoint(-80.5265, 43.4748), 4326)::extensions.geography,
+    18000,
+    '11111111-1111-4111-8111-111111111111',
+    false
+  )
+on conflict (id) do update
+set
+  org_name = excluded.org_name,
+  part_query = excluded.part_query,
+  embedding = excluded.embedding,
+  pickup_location = excluded.pickup_location,
+  radius_m = excluded.radius_m,
+  owner_id = excluded.owner_id,
+  push_enabled = excluded.push_enabled;
+
+-- Additional AVAILABLE catalog devices (safe / battery) — Waterloo-area pins
+insert into public.devices (
+  id, donor_id, brand, model, hazard_tier, status, weight_kg, value_usd,
+  teardown_steps, location, scan_payload, image_url
+)
+values
+  (
+    'f1000000-0000-4000-8000-000000000001',
+    '22222222-2222-4222-8222-222222222222',
+    'Apple',
+    'MacBook Air 2015',
+    'BATTERY_CAUTION',
+    'AVAILABLE',
+    1.35,
+    42.0,
+    '["Power off and disconnect charger.","Remove bottom case screws.","Disconnect battery connector before other work.","Lift logic board and SSD.","Bag display assembly separately."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5412, 43.4688), 4326)::extensions.geography,
+    '{"brand":"Apple","model":"MacBook Air 2015","open_chassis_components":["logic board","SSD","battery"],"has_persistent_storage":true,"estimated_weight_kg":1.35,"salvageable_parts":[{"kind":"BATTERY","label":"Laptop lithium battery pack","salvage_probability":0.55,"estimated_value_usd":12},{"kind":"DISPLAY","label":"Laptop LCD display panel","salvage_probability":0.7,"estimated_value_usd":20},{"kind":"PCB","label":"MacBook logic board PCB","salvage_probability":0.4,"estimated_value_usd":10}],"hazard_tier":"BATTERY_CAUTION","teardown_steps":["Power off and disconnect charger.","Remove bottom case screws.","Disconnect battery connector before other work.","Lift logic board and SSD.","Bag display assembly separately."],"ifixit_guide_url":null,"estimated_total_value_usd":42}'::jsonb,
+    'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000002',
+    '33333333-3333-4333-8333-333333333333',
+    'Logitech',
+    'C920 Webcam',
+    'SAFE_LOW_VOLTAGE',
+    'AVAILABLE',
+    0.16,
+    9.0,
+    '["Unplug USB.","Open housing clips.","Lift PCB and lens module.","Bag microphone board."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5335, 43.4762), 4326)::extensions.geography,
+    '{"brand":"Logitech","model":"C920 Webcam","open_chassis_components":["image sensor PCB","lens"],"has_persistent_storage":false,"estimated_weight_kg":0.16,"salvageable_parts":[{"kind":"SENSOR","label":"USB webcam image SENSOR module","salvage_probability":0.8,"estimated_value_usd":6},{"kind":"PCB","label":"Webcam control PCB","salvage_probability":0.65,"estimated_value_usd":3}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug USB.","Open housing clips.","Lift PCB and lens module.","Bag microphone board."],"ifixit_guide_url":null,"estimated_total_value_usd":9}'::jsonb,
+    'https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000003',
+    '22222222-2222-4222-8222-222222222222',
+    'Samsung',
+    'Galaxy Tab A',
+    'BATTERY_CAUTION',
+    'AVAILABLE',
+    0.5,
+    28.0,
+    '["Power off.","Warm edges and open midframe.","Disconnect battery first.","Lift display and main board."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5188, 43.4610), 4326)::extensions.geography,
+    '{"brand":"Samsung","model":"Galaxy Tab A","open_chassis_components":["display","battery","main board"],"has_persistent_storage":true,"estimated_weight_kg":0.5,"salvageable_parts":[{"kind":"DISPLAY","label":"Tablet LCD display panel","salvage_probability":0.6,"estimated_value_usd":15},{"kind":"BATTERY","label":"Tablet lithium battery","salvage_probability":0.5,"estimated_value_usd":8},{"kind":"PCB","label":"Tablet main board PCB","salvage_probability":0.45,"estimated_value_usd":5}],"hazard_tier":"BATTERY_CAUTION","teardown_steps":["Power off.","Warm edges and open midframe.","Disconnect battery first.","Lift display and main board."],"ifixit_guide_url":null,"estimated_total_value_usd":28}'::jsonb,
+    'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000004',
+    '11111111-1111-4111-8111-111111111111',
+    'Raspberry Pi',
+    'Pi 4 Model B kit',
+    'SAFE_LOW_VOLTAGE',
+    'AVAILABLE',
+    0.22,
+    35.0,
+    '["Unplug USB-C power.","Remove case.","Lift Pi board.","Keep heatsinks and GPIO headers."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5475, 43.4715), 4326)::extensions.geography,
+    '{"brand":"Raspberry Pi","model":"Pi 4 Model B kit","open_chassis_components":["SBC","heatsink","PSU"],"has_persistent_storage":true,"estimated_weight_kg":0.22,"salvageable_parts":[{"kind":"PCB","label":"Raspberry Pi single-board computer PCB","salvage_probability":0.9,"estimated_value_usd":25},{"kind":"PSU","label":"5V USB-C PSU power supply","salvage_probability":0.85,"estimated_value_usd":6},{"kind":"OTHER","label":"GPIO header and heatsink OTHER","salvage_probability":0.7,"estimated_value_usd":4}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug USB-C power.","Remove case.","Lift Pi board.","Keep heatsinks and GPIO headers."],"ifixit_guide_url":null,"estimated_total_value_usd":35}'::jsonb,
+    'https://images.unsplash.com/photo-1555617981-dac3880eac6e?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000005',
+    '33333333-3333-4333-8333-333333333333',
+    'Anker',
+    'PowerCore 10000',
+    'BATTERY_CAUTION',
+    'AVAILABLE',
+    0.18,
+    11.0,
+    '["Do not puncture cells.","Open shell carefully.","Disconnect USB board from pack.","Bag intact pack only if undamaged."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5250, 43.4588), 4326)::extensions.geography,
+    '{"brand":"Anker","model":"PowerCore 10000","open_chassis_components":["Li-ion pack","USB PCB"],"has_persistent_storage":false,"estimated_weight_kg":0.18,"salvageable_parts":[{"kind":"BATTERY","label":"USB power bank lithium battery","salvage_probability":0.45,"estimated_value_usd":7},{"kind":"PCB","label":"Power bank charge PCB","salvage_probability":0.6,"estimated_value_usd":4}],"hazard_tier":"BATTERY_CAUTION","teardown_steps":["Do not puncture cells.","Open shell carefully.","Disconnect USB board from pack.","Bag intact pack only if undamaged."],"ifixit_guide_url":null,"estimated_total_value_usd":11}'::jsonb,
+    'https://images.unsplash.com/photo-1609091839311-b140b7ea5d56?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000006',
+    '22222222-2222-4222-8222-222222222222',
+    'Dell',
+    'U2412M Monitor',
+    'SAFE_LOW_VOLTAGE',
+    'AVAILABLE',
+    4.2,
+    32.0,
+    '["Unplug power and video.","Remove stand.","Open rear cover.","Lift LCD panel and driver boards.","Bag PSU board separately."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5368, 43.4795), 4326)::extensions.geography,
+    '{"brand":"Dell","model":"U2412M Monitor","open_chassis_components":["LCD","PSU board","scaler"],"has_persistent_storage":false,"estimated_weight_kg":4.2,"salvageable_parts":[{"kind":"DISPLAY","label":"24-inch LCD display panel","salvage_probability":0.55,"estimated_value_usd":18},{"kind":"PSU","label":"Monitor internal PSU board","salvage_probability":0.7,"estimated_value_usd":8},{"kind":"PCB","label":"Monitor scaler PCB","salvage_probability":0.5,"estimated_value_usd":6}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug power and video.","Remove stand.","Open rear cover.","Lift LCD panel and driver boards.","Bag PSU board separately."],"ifixit_guide_url":null,"estimated_total_value_usd":32}'::jsonb,
+    'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f1000000-0000-4000-8000-000000000007',
+    '11111111-1111-4111-8111-111111111111',
+    'Arduino',
+    'Uno R3 starter kit',
+    'SAFE_LOW_VOLTAGE',
+    'AVAILABLE',
+    0.35,
+    22.0,
+    '["Unplug USB.","Inventory shields and sensors.","Keep jumper wires bagged."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5490, 43.4690), 4326)::extensions.geography,
+    '{"brand":"Arduino","model":"Uno R3 starter kit","open_chassis_components":["MCU board","sensors"],"has_persistent_storage":false,"estimated_weight_kg":0.35,"salvageable_parts":[{"kind":"PCB","label":"Arduino Uno microcontroller PCB","salvage_probability":0.95,"estimated_value_usd":12},{"kind":"SENSOR","label":"Assorted Arduino SENSOR modules","salvage_probability":0.85,"estimated_value_usd":8},{"kind":"OTHER","label":"Breadboard and jumper OTHER","salvage_probability":0.8,"estimated_value_usd":2}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug USB.","Inventory shields and sensors.","Keep jumper wires bagged."],"ifixit_guide_url":null,"estimated_total_value_usd":22}'::jsonb,
+    'https://images.unsplash.com/photo-1553406830-ef2513450d20?auto=format&fit=crop&w=800&q=80'
+  ),
+  -- Lockouts owned by seed users only (inventory / depot flow — not public catalog)
+  (
+    'f2000000-0000-4000-8000-000000000001',
+    '22222222-2222-4222-8222-222222222222',
+    'APC',
+    'Back-UPS 650',
+    'HIGH_VOLTAGE_LOCKOUT',
+    'AVAILABLE',
+    6.8,
+    0,
+    '[]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5310, 43.4665), 4326)::extensions.geography,
+    '{"brand":"APC","model":"Back-UPS 650","open_chassis_components":["lead-acid battery","inverter"],"has_persistent_storage":false,"estimated_weight_kg":6.8,"salvageable_parts":[],"hazard_tier":"HIGH_VOLTAGE_LOCKOUT","teardown_steps":[],"ifixit_guide_url":null,"estimated_total_value_usd":0}'::jsonb,
+    'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=800&q=80'
+  ),
+  (
+    'f2000000-0000-4000-8000-000000000002',
+    '33333333-3333-4333-8333-333333333333',
+    'Sony',
+    'Trinitron CRT 27in',
+    'HIGH_VOLTAGE_LOCKOUT',
+    'AVAILABLE',
+    28.0,
+    0,
+    '[]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.5155, 43.4520), 4326)::extensions.geography,
+    '{"brand":"Sony","model":"Trinitron CRT 27in","open_chassis_components":["CRT tube","flyback"],"has_persistent_storage":false,"estimated_weight_kg":28,"salvageable_parts":[],"hazard_tier":"HIGH_VOLTAGE_LOCKOUT","teardown_steps":[],"ifixit_guide_url":null,"estimated_total_value_usd":0}'::jsonb,
+    'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?auto=format&fit=crop&w=800&q=80'
+  )
+on conflict (id) do update
+set
+  donor_id = excluded.donor_id,
+  brand = excluded.brand,
+  model = excluded.model,
+  hazard_tier = excluded.hazard_tier,
+  status = excluded.status,
+  weight_kg = excluded.weight_kg,
+  value_usd = excluded.value_usd,
+  teardown_steps = excluded.teardown_steps,
+  location = excluded.location,
+  scan_payload = excluded.scan_payload,
+  image_url = excluded.image_url;
+
+-- Parts for enrichment devices (reuse nearest existing embeddings by kind)
+delete from public.inferred_parts
+where device_id in (
+  'f1000000-0000-4000-8000-000000000001',
+  'f1000000-0000-4000-8000-000000000002',
+  'f1000000-0000-4000-8000-000000000003',
+  'f1000000-0000-4000-8000-000000000004',
+  'f1000000-0000-4000-8000-000000000005',
+  'f1000000-0000-4000-8000-000000000006',
+  'f1000000-0000-4000-8000-000000000007',
+  'f2000000-0000-4000-8000-000000000001',
+  'f2000000-0000-4000-8000-000000000002'
+);
+
+insert into public.inferred_parts (
+  device_id, kind, label, salvage_probability, estimated_value_usd, embedding
+)
+select v.device_id, v.kind::public.salvage_part_kind, v.label, v.prob, v.val,
+  coalesce(
+    (select ip.embedding from public.inferred_parts ip where ip.kind = v.kind::public.salvage_part_kind limit 1),
+    (select ip.embedding from public.inferred_parts ip limit 1)
+  )
+from (values
+  ('f1000000-0000-4000-8000-000000000001', 'BATTERY', 'Laptop lithium battery pack', 0.55, 12.0),
+  ('f1000000-0000-4000-8000-000000000001', 'DISPLAY', 'Laptop LCD display panel', 0.7, 20.0),
+  ('f1000000-0000-4000-8000-000000000001', 'PCB', 'MacBook logic board PCB', 0.4, 10.0),
+  ('f1000000-0000-4000-8000-000000000002', 'SENSOR', 'USB webcam image SENSOR module', 0.8, 6.0),
+  ('f1000000-0000-4000-8000-000000000002', 'PCB', 'Webcam control PCB', 0.65, 3.0),
+  ('f1000000-0000-4000-8000-000000000003', 'DISPLAY', 'Tablet LCD display panel', 0.6, 15.0),
+  ('f1000000-0000-4000-8000-000000000003', 'BATTERY', 'Tablet lithium battery', 0.5, 8.0),
+  ('f1000000-0000-4000-8000-000000000003', 'PCB', 'Tablet main board PCB', 0.45, 5.0),
+  ('f1000000-0000-4000-8000-000000000004', 'PCB', 'Raspberry Pi single-board computer PCB', 0.9, 25.0),
+  ('f1000000-0000-4000-8000-000000000004', 'PSU', '5V USB-C PSU power supply', 0.85, 6.0),
+  ('f1000000-0000-4000-8000-000000000004', 'OTHER', 'GPIO header and heatsink OTHER', 0.7, 4.0),
+  ('f1000000-0000-4000-8000-000000000005', 'BATTERY', 'USB power bank lithium battery', 0.45, 7.0),
+  ('f1000000-0000-4000-8000-000000000005', 'PCB', 'Power bank charge PCB', 0.6, 4.0),
+  ('f1000000-0000-4000-8000-000000000006', 'DISPLAY', '24-inch LCD display panel', 0.55, 18.0),
+  ('f1000000-0000-4000-8000-000000000006', 'PSU', 'Monitor internal PSU board', 0.7, 8.0),
+  ('f1000000-0000-4000-8000-000000000006', 'PCB', 'Monitor scaler PCB', 0.5, 6.0),
+  ('f1000000-0000-4000-8000-000000000007', 'PCB', 'Arduino Uno microcontroller PCB', 0.95, 12.0),
+  ('f1000000-0000-4000-8000-000000000007', 'SENSOR', 'Assorted Arduino SENSOR modules', 0.85, 8.0),
+  ('f1000000-0000-4000-8000-000000000007', 'OTHER', 'Breadboard and jumper OTHER', 0.8, 2.0),
+  ('f2000000-0000-4000-8000-000000000001', 'PCB', 'UPS control board lockout low similarity', 0.1, 0.0),
+  ('f2000000-0000-4000-8000-000000000002', 'PCB', 'CRT chassis board lockout low similarity', 0.1, 0.0)
+) as v(device_id, kind, label, prob, val)
+where coalesce(
+  (select ip.embedding from public.inferred_parts ip where ip.kind = v.kind::public.salvage_part_kind limit 1),
+  (select ip.embedding from public.inferred_parts ip limit 1)
+) is not null;
+
+-- Extra certified depots (Waterloo / Kitchener / Cambridge)
+delete from public.ewaste_depots
+where name in (
+  'Goodwill Electronics Drop-off Kitchener',
+  'Cambridge Household Hazardous Waste',
+  'Ryse Solutions Waterloo'
+);
+
+insert into public.ewaste_depots (name, address, location, certified)
+values
+  (
+    'Goodwill Electronics Drop-off Kitchener',
+    '1400 Victoria St N, Kitchener, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.4760, 43.4805), 4326)::extensions.geography,
+    true
+  ),
+  (
+    'Cambridge Household Hazardous Waste',
+    '1000 Franklin Blvd, Cambridge, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.3140, 43.3780), 4326)::extensions.geography,
+    true
+  ),
+  (
+    'Ryse Solutions Waterloo',
+    '180 Northfield Dr W, Waterloo, ON',
+    extensions.st_setsrid(extensions.st_makepoint(-80.5575, 43.4910), 4326)::extensions.geography,
     true
   );
 

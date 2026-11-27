@@ -3,8 +3,11 @@
 import {
   BuildingStorefrontIcon,
   ChartBarIcon,
+  ClipboardDocumentListIcon,
   Cog6ToothIcon,
+  CubeIcon,
   Squares2X2Icon,
+  UserCircleIcon,
   ViewfinderCircleIcon,
 } from '@heroicons/react/24/outline';
 import { Button, Tabs, Tooltip } from '@heroui/react';
@@ -18,13 +21,16 @@ import { MAIN_NAV, SECONDARY_NAV } from '@/components/layout/nav-items';
 const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   '/scan': ViewfinderCircleIcon,
   '/catalog': Squares2X2Icon,
+  '/inventory': CubeIcon,
   '/impact': ChartBarIcon,
+  '/claims': ClipboardDocumentListIcon,
   '/depots': BuildingStorefrontIcon,
+  '/account': UserCircleIcon,
   '/settings': Cog6ToothIcon,
 };
 
 // HeroUI Tabs always tries to select a tab when selectedKey is null, and that
-// update runs after every render. A hidden key keeps Settings and Depots stable.
+// update runs after every render. A hidden key keeps secondary routes stable.
 const EMPTY_TAB = 'none';
 
 export function AppNavbar() {
@@ -95,7 +101,7 @@ export function AppNavbar() {
         {SECONDARY_NAV.map((item) => {
           const Icon = ICONS[item.href];
           const current = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          if (item.href === '/settings' && Icon) {
+          if ((item.href === '/settings' || item.href === '/account') && Icon) {
             return (
               <Tooltip key={item.href} delay={400}>
                 <Button
@@ -123,7 +129,7 @@ export function AppNavbar() {
               onPress={() => router.push(item.href)}
             >
               {Icon ? <Icon aria-hidden /> : null}
-              {item.label}
+              <span className="hidden sm:inline">{item.label}</span>
             </Button>
           );
         })}

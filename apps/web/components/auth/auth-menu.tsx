@@ -59,6 +59,14 @@ export function AuthMenu() {
 
   return (
     <div className="flex items-center gap-1">
+      <button
+        type="button"
+        className="hidden max-w-32 truncate text-xs text-muted sm:inline hover:text-foreground"
+        title={email}
+        onClick={() => router.push('/account')}
+      >
+        {label}
+      </button>
       <Tooltip delay={400}>
         <Button
           isIconOnly
@@ -72,9 +80,6 @@ export function AuthMenu() {
         </Button>
         <Tooltip.Content>Sign out</Tooltip.Content>
       </Tooltip>
-      <span className="hidden max-w-32 truncate text-xs text-muted sm:inline" title={email}>
-        {label}
-      </span>
     </div>
   );
 }
