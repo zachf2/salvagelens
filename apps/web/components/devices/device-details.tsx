@@ -203,7 +203,7 @@ export function DeviceDetails({
           Key figures
         </h2>
         {editing ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
             <TextField
               variant="secondary"
               fullWidth
@@ -228,7 +228,7 @@ export function DeviceDetails({
             </TextField>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
             <Panel className="p-4">
               <p className="text-xs text-muted">Weight</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
@@ -267,7 +267,7 @@ export function DeviceDetails({
                     <label className="block text-sm">
                       <span className="mb-1 block text-xs text-muted">Kind</span>
                       <select
-                        className="h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-foreground"
+                        className="min-h-11 w-full rounded-lg border border-border bg-surface px-2 text-sm text-foreground"
                         value={part.kind}
                         onChange={(event) => {
                           const kind = SalvagePartKindSchema.safeParse(
@@ -348,19 +348,19 @@ export function DeviceDetails({
             {scan.salvageable_parts.map((part) => (
               <li
                 key={`${part.kind}-${part.label}`}
-                className="grid grid-cols-[minmax(0,1fr)_minmax(8.5rem,11rem)] items-stretch gap-3"
+                className="grid grid-cols-1 items-stretch gap-3 min-[420px]:grid-cols-[minmax(0,1fr)_minmax(7.5rem,10rem)]"
               >
-                <Panel className="flex min-w-0 items-center gap-3 p-4">
+                <Panel className="flex min-w-0 flex-wrap items-center gap-3 p-4">
                   <Chip size="sm" variant="secondary" className="shrink-0">
                     {part.kind}
                   </Chip>
-                  <p className="min-w-0 text-sm font-medium text-foreground">
+                  <p className="min-w-0 break-words text-sm font-medium text-foreground">
                     {part.label}
                   </p>
                 </Panel>
                 <Panel className="p-4">
                   <p className="text-xs text-muted">Estimated value</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+                  <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-foreground min-[420px]:text-2xl">
                     ${part.estimated_value_usd.toFixed(2)}
                   </p>
                 </Panel>

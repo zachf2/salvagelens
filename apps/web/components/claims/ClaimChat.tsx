@@ -80,7 +80,7 @@ export function ClaimChat({ claimId, viewerId }: ClaimChatProps) {
   }, [claimId, load]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length]);
 
   async function send() {
@@ -106,14 +106,14 @@ export function ClaimChat({ claimId, viewerId }: ClaimChatProps) {
   }
 
   return (
-    <Panel className="flex flex-col gap-3 p-4">
+    <Panel className="flex flex-col gap-3 p-3 sm:p-4">
       <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
         Claim chat
       </h3>
       <p className="text-xs text-muted">
         Only you and the other party on this claim can see these messages.
       </p>
-      <ul className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-border bg-surface p-3">
+      <ul className="max-h-[min(16rem,40dvh)] space-y-2 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-3">
         {messages.length === 0 ? (
           <li className="text-sm text-muted">No messages yet.</li>
         ) : (
@@ -124,11 +124,11 @@ export function ClaimChat({ claimId, viewerId }: ClaimChatProps) {
                 key={message.id}
                 className={
                   mine
-                    ? 'ml-6 rounded-lg bg-accent/10 px-3 py-2 text-sm text-foreground'
-                    : 'mr-6 rounded-lg border border-border px-3 py-2 text-sm text-foreground'
+                    ? 'ml-4 break-words rounded-lg bg-accent/10 px-3 py-2 text-sm text-foreground sm:ml-6'
+                    : 'mr-4 break-words rounded-lg border border-border px-3 py-2 text-sm text-foreground sm:mr-6'
                 }
               >
-                <p>{message.body}</p>
+                <p className="whitespace-pre-wrap">{message.body}</p>
                 <p className="mt-1 text-[0.65rem] text-muted">
                   {new Date(message.created_at).toLocaleString()}
                 </p>
@@ -138,33 +138,40 @@ export function ClaimChat({ claimId, viewerId }: ClaimChatProps) {
         )}
         <div ref={bottomRef} />
       </ul>
-      <TextField className="w-full" value={draft} onChange={setDraft}>
-        <Label className="sr-only">Message</Label>
-        <Input
-          placeholder="Write a message"
-          maxLength={1000}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              void send();
-            }
-          }}
-        />
-      </TextField>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <TextField
+          className="min-w-0 flex-1"
+          value={draft}
+          onChange={setDraft}
+        >
+          <Label className="sr-only">Message</Label>
+          <Input
+            placeholder="Write a message"
+            maxLength={1000}
+            enterKeyHint="send"
+            autoComplete="off"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+        </TextField>
+        <Button
+          className="min-h-11 w-full shrink-0 sm:w-auto"
+          isPending={busy}
+          isDisabled={draft.trim().length === 0}
+          onPress={() => void send()}
+        >
+          Send
+        </Button>
+      </div>
       {error ? (
         <p className="text-sm text-danger" role="alert">
           {error}
         </p>
       ) : null}
-      <Button
-        size="sm"
-        className="self-end"
-        isPending={busy}
-        isDisabled={draft.trim().length === 0}
-        onPress={() => void send()}
-      >
-        Send
-      </Button>
     </Panel>
   );
 }

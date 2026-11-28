@@ -59,7 +59,7 @@ export function ClaimButton({
           onPress={() => void onClaim()}
           isDisabled={disabled || loading || requested}
           isPending={loading}
-          className="w-full sm:w-auto"
+          className="min-h-11 w-full sm:w-auto"
         >
           {requested
             ? 'Request sent'
@@ -85,7 +85,9 @@ export function ClaimButton({
           notification when they decide. Check Claims for status.
         </p>
         <div className="mt-6 flex justify-end">
-          <Button onPress={() => setOpen(false)}>Got it</Button>
+          <Button className="min-h-11 w-full sm:w-auto" onPress={() => setOpen(false)}>
+            Got it
+          </Button>
         </div>
       </Dialog>
     </>

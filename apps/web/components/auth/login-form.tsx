@@ -106,7 +106,7 @@ export function LoginForm() {
           <Button
             size="sm"
             variant={mode === 'signin' ? undefined : 'secondary'}
-            className="flex-1"
+            className="min-h-11 flex-1"
             onPress={() => {
               setMode('signin');
               setStatus('idle');
@@ -118,7 +118,7 @@ export function LoginForm() {
           <Button
             size="sm"
             variant={mode === 'signup' ? undefined : 'secondary'}
-            className="flex-1"
+            className="min-h-11 flex-1"
             onPress={() => {
               setMode('signup');
               setStatus('idle');
@@ -182,6 +182,7 @@ export function LoginForm() {
           <Button
             type="submit"
             fullWidth
+            className="min-h-12"
             isDisabled={status === 'working'}
             isPending={status === 'working'}
           >

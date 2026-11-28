@@ -49,7 +49,7 @@ export function AuthMenu() {
     return (
       <Button
         size="sm"
-        className="w-auto"
+        className="min-h-11 w-auto"
         aria-label="Sign in"
         onPress={() => router.push('/login')}
       >
@@ -73,7 +73,7 @@ export function AuthMenu() {
           isIconOnly
           size="sm"
           variant="tertiary"
-          className="nav-tertiary"
+          className="nav-tertiary min-h-11 min-w-11"
           aria-label="Sign out"
           onPress={() => void signOut()}
         >

@@ -380,10 +380,10 @@ export function DepotExplorer() {
       </header>
 
       <div className="depot-stage relative flex min-h-0 flex-1 flex-col md:block">
-        <div className="relative min-h-[12rem] flex-1 md:absolute md:inset-0 md:right-80">
-          <div ref={mapNodeRef} className="depot-map h-full w-full" />
+        <div className="relative min-h-[40dvh] flex-1 md:absolute md:inset-0 md:right-80 md:min-h-0">
+          <div ref={mapNodeRef} className="depot-map h-full w-full touch-manipulation" />
         </div>
-        <aside className="max-h-[46%] shrink-0 overflow-y-auto border-t border-border bg-surface md:absolute md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-80 md:border-t-0 md:border-l">
+        <aside className="max-h-[min(46%,22rem)] shrink-0 overflow-y-auto overscroll-contain border-t border-border bg-surface pb-[env(safe-area-inset-bottom,0px)] md:absolute md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-80 md:border-t-0 md:border-l md:pb-0">
           {error ? (
             <p className="p-4 text-sm text-danger" role="alert">
               {error}
@@ -417,19 +417,23 @@ export function DepotExplorer() {
                 >
                   <button
                     type="button"
-                    className="flex w-full flex-col gap-0.5 px-4 py-3 text-left"
+                    className="flex min-h-14 w-full flex-col gap-0.5 px-4 py-3 text-left"
                     aria-pressed={active}
                     onClick={() => selectFromList(depot.id)}
                   >
                     <span className="flex items-baseline justify-between gap-3">
-                      <span className="truncate font-medium text-foreground">{depot.name}</span>
+                      <span className="min-w-0 truncate font-medium text-foreground">
+                        {depot.name}
+                      </span>
                       {km !== null ? (
                         <span className="shrink-0 text-xs tabular-nums text-muted">
                           {formatDistance(km)}
                         </span>
                       ) : null}
                     </span>
-                    <span className="truncate text-sm text-muted">{depot.address}</span>
+                    <span className="line-clamp-2 text-sm text-muted">
+                      {depot.address}
+                    </span>
                   </button>
                 </li>
               );
@@ -438,7 +442,7 @@ export function DepotExplorer() {
           {selected?.latLng ? (
             <div className="sticky bottom-0 border-t border-border bg-surface p-3">
               <Button
-                className="w-full"
+                className="min-h-11 w-full"
                 onPress={() => {
                   const href = directionsHref(selected.latLng!.lat, selected.latLng!.lng);
                   window.open(href, '_blank', 'noopener,noreferrer');

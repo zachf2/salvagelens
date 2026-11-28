@@ -49,6 +49,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: '#141417',
   colorScheme: 'dark light',
+  viewportFit: 'cover',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
 };
 
 const themeScript = `(function(){try{var stored=localStorage.getItem('salvagelens.theme');var theme=stored==='light'||stored==='dark'?stored:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(theme);root.setAttribute('data-theme',theme);root.style.colorScheme=theme;var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',theme==='dark'?'#141417':'#FAFAFA');}catch(e){}})();`;

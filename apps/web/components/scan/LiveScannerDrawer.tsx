@@ -249,7 +249,7 @@ export function LiveScannerDrawer() {
             </p>
             <Button
               variant="secondary"
-              size="sm"
+              className="min-h-11"
               onPress={() => router.push('/inventory')}
             >
               Leave scan
@@ -275,7 +275,7 @@ export function LiveScannerDrawer() {
               </div>
               <Button
                 variant="ghost"
-                size="sm"
+                className="min-h-11 shrink-0"
                 onPress={() => setDrawerOpen(false)}
               >
                 Hide
@@ -288,12 +288,13 @@ export function LiveScannerDrawer() {
 
             <div className="flex flex-wrap gap-2">
               <Button
+                className="min-h-11"
                 onPress={() => void captureFrame()}
                 isDisabled={uploading}
               >
                 Capture frame ({frames.length}/{MAX_FRAMES})
               </Button>
-              <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-border bg-surface-secondary px-4 text-sm font-medium text-foreground hover:bg-surface-tertiary">
+              <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-surface-secondary px-4 text-sm font-medium text-foreground hover:bg-surface-tertiary">
                 Upload photos
                 <input
                   type="file"
@@ -306,6 +307,7 @@ export function LiveScannerDrawer() {
               </label>
               <Button
                 variant="secondary"
+                className="min-h-11"
                 onPress={() => setFrames([])}
                 isDisabled={frames.length === 0 || uploading}
               >
@@ -316,6 +318,7 @@ export function LiveScannerDrawer() {
             <Button
               fullWidth
               size="lg"
+              className="min-h-12"
               onPress={() => void submitScan()}
               isDisabled={uploading || frames.length === 0}
               isPending={uploading}

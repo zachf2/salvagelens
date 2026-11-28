@@ -86,7 +86,7 @@ export default function HomePage(): ReactNode {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 md:px-10 md:py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 md:px-10 md:py-4">
         <p className="font-display text-lg font-semibold tracking-tight text-foreground">
           SalvageLens
         </p>
@@ -97,7 +97,7 @@ export default function HomePage(): ReactNode {
         />
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-8 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-16 md:px-10 md:py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center gap-8 px-4 py-8 text-center sm:px-6 md:flex-row md:items-center md:justify-between md:gap-16 md:px-10 md:py-10 md:text-left">
         <div className="w-full max-w-xl">
           <p className="text-base font-semibold text-accent md:text-lg">
             Parts worth pulling from discarded electronics.
@@ -105,11 +105,11 @@ export default function HomePage(): ReactNode {
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-balance text-foreground sm:text-4xl md:text-5xl">
             See salvage before the landfill.
           </h1>
-          <p className="mt-4 max-w-md text-base text-muted md:text-lg">
+          <p className="mx-auto mt-4 max-w-md text-base text-muted md:mx-0 md:text-lg">
             Scan discarded devices across Greater Sudbury, surface safe teardown
             paths, and match parts to nearby builders.
           </p>
-          <div className="mt-8">
+          <div className="mt-8 flex justify-center md:justify-start">
             <CtaButton
               size="lg"
               label={label ?? 'Join now'}
