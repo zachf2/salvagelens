@@ -393,17 +393,18 @@ export function DeviceCatalog() {
                   >
                     View item
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    isDisabled={!device.latLng}
-                    onPress={() => {
-                      setMapFocusId(device.id);
-                      setView('map');
-                    }}
-                  >
-                    View in map
-                  </Button>
+                  {device.latLng ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        setMapFocusId(device.id);
+                        setView('map');
+                      }}
+                    >
+                      View in map
+                    </Button>
+                  ) : null}
                 </div>
               </Panel>
             </li>
