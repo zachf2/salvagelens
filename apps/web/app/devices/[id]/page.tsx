@@ -28,6 +28,7 @@ export default function DeviceDetailPage() {
     useDeviceScan(deviceId);
   const [lockoutOpen, setLockoutOpen] = useState(true);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewerReady, setViewerReady] = useState(false);
   const [routeBusy, setRouteBusy] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export default function DeviceDetailPage() {
     const supabase = createClient();
     void supabase.auth.getSession().then(({ data }) => {
       setViewerId(data.session?.user.id ?? null);
+      setViewerReady(true);
     });
   }, []);
 
@@ -165,6 +167,8 @@ export default function DeviceDetailPage() {
         scannedAt={device.created_at}
         hazardTier={scan.hazard_tier}
         deviceId={device.id}
+        canReport={!isOwner}
+        reportReady={viewerReady}
       />
 
       <section className="space-y-3" aria-labelledby="key-figures">
@@ -252,7 +256,7 @@ export default function DeviceDetailPage() {
         </Panel>
       )}
 
-      {isLockout || isUnlisted || isAvailable ? (
+      {isLockout || isUnlisted || (isAvailable && viewerReady) ? (
         <Panel className="flex flex-wrap items-center gap-3 p-5">
           {isLockout ? (
             isOwner ? (
@@ -277,7 +281,7 @@ export default function DeviceDetailPage() {
               </p>
             </>
           ) : isAvailable && !isOwner ? (
-            <ClaimButton deviceId={device.id} />
+            <ClaimButton deviceId={device.id} donorId={device.donor_id} />
           ) : isAvailable && isOwner ? (
             <p className="text-sm text-muted">
               Listed in the catalog. Claim requests appear under Claims.

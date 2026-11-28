@@ -14,6 +14,10 @@ type TrustPanelProps = {
   scannedAt?: string;
   hazardTier: HazardTier;
   deviceId: string;
+  /** False until we know whether the viewer owns this device. */
+  reportReady?: boolean;
+  /** False when the signed-in viewer owns this device. */
+  canReport?: boolean;
 };
 
 export function TrustPanel({
@@ -22,6 +26,8 @@ export function TrustPanel({
   scannedAt,
   hazardTier,
   deviceId,
+  reportReady = true,
+  canReport = true,
 }: TrustPanelProps) {
   const [reported, setReported] = useState(false);
 
@@ -50,18 +56,26 @@ export function TrustPanel({
         </div>
       </dl>
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-        <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={reported}
-          onPress={() => setReported(true)}
-        >
-          {reported ? 'Issue noted' : 'Report an issue'}
-        </Button>
-        {reported ? (
-          <p className="text-xs text-muted" role="status">
-            Thanks — report stub recorded for {deviceId.slice(0, 8)}.
-          </p>
+        {reportReady && canReport ? (
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={reported}
+              onPress={() => setReported(true)}
+            >
+              {reported ? 'Issue noted' : 'Report an issue'}
+            </Button>
+            {reported ? (
+              <p className="text-xs text-muted" role="status">
+                Thanks — report stub recorded for {deviceId.slice(0, 8)}.
+              </p>
+            ) : (
+              <p className="text-xs text-muted">Flag wrong hazard, spoof, or unsafe listing.</p>
+            )}
+          </>
+        ) : reportReady ? (
+          <p className="text-xs text-muted">You can&apos;t report your own listing.</p>
         ) : (
           <p className="text-xs text-muted">Flag wrong hazard, spoof, or unsafe listing.</p>
         )}

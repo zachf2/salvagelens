@@ -6,13 +6,19 @@ import { useState } from 'react';
 import { Dialog } from '@/components/ui/dialog';
 import { postClaim } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
+import { createClient } from '@/lib/supabase/client';
 
 type ClaimButtonProps = {
   deviceId: string;
+  donorId?: string;
   disabled?: boolean;
 };
 
-export function ClaimButton({ deviceId, disabled = false }: ClaimButtonProps) {
+export function ClaimButton({
+  deviceId,
+  donorId,
+  disabled = false,
+}: ClaimButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -20,6 +26,13 @@ export function ClaimButton({ deviceId, disabled = false }: ClaimButtonProps) {
 
   async function onClaim() {
     setError(null);
+    const supabase = createClient();
+    const { data: sessionData } = await supabase.auth.getSession();
+    const viewerId = sessionData.session?.user.id ?? null;
+    if (donorId && viewerId && donorId === viewerId) {
+      setError("You can't claim your own device.");
+      return;
+    }
     const token = await getAccessToken();
     if (!token) {
       setError('Sign in to request this device.');

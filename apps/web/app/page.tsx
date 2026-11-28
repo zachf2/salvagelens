@@ -50,6 +50,82 @@ function CtaButton({
   );
 }
 
+type CommunityTotals = {
+  devices: number;
+  kg: number;
+  usd: number;
+};
+
+function formatUsd(value: number): string {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function TotalsRow() {
+  const [totals, setTotals] = useState<CommunityTotals | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
+    void supabase.rpc('community_totals').then(({ data, error }) => {
+      if (!active || error || data == null) {
+        return;
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row || typeof row !== 'object') {
+        return;
+      }
+      const record = row as Record<string, unknown>;
+      setTotals({
+        devices: Number(record.devices),
+        kg: Number(record.kg_diverted),
+        usd: Number(record.value_saved_usd),
+      });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const items = [
+    {
+      label: 'Devices scanned',
+      value: totals ? totals.devices.toLocaleString() : '—',
+    },
+    {
+      label: 'Diverted',
+      value: totals ? `${totals.kg.toFixed(1)} kg` : '—',
+    },
+    {
+      label: 'Value saved',
+      value: totals ? formatUsd(totals.usd) : '—',
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Community totals"
+      className="mx-auto w-full max-w-3xl px-4 pb-12 sm:px-6"
+    >
+      <dl className="grid grid-cols-3 gap-2 px-4 py-8 text-center sm:gap-6 sm:px-8 sm:py-10">
+        {items.map((item) => (
+          <div key={item.label} className="min-w-0">
+            <dt className="text-xs text-muted sm:text-sm">{item.label}</dt>
+            <dd className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-foreground sm:text-5xl">
+              {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 export default function HomePage(): ReactNode {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
@@ -83,7 +159,7 @@ export default function HomePage(): ReactNode {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6 md:h-16 md:px-10">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 md:px-10 md:py-4">
         <p className="font-display text-lg font-semibold tracking-tight text-foreground">
           SalvageLens
         </p>
@@ -115,8 +191,9 @@ export default function HomePage(): ReactNode {
           </div>
         </div>
 
-        <RecycleMark className="h-40 w-40 shrink-0 text-accent min-[420px]:h-52 min-[420px]:w-52 sm:h-72 sm:w-72 md:h-[22rem] md:w-[22rem]" />
+        <RecycleMark className="h-36 w-36 shrink-0 text-accent min-[420px]:h-48 min-[420px]:w-48 sm:h-64 sm:w-64 md:h-[22rem] md:w-[22rem]" />
       </main>
+      <TotalsRow />
       <AppFooter />
     </div>
   );
