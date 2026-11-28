@@ -52,11 +52,11 @@ describe('ClaimsService', () => {
     const devicesUpdate = vi.fn().mockReturnValue({ eq: devicesUpdateEqId });
 
     const selectLt = vi.fn().mockResolvedValue({
-      data: [{ id: claimId, device_id: deviceId }],
+      data: [{ id: claimId, device_id: deviceId, status: 'ACTIVE' }],
       error: null,
     });
-    const selectEq = vi.fn().mockReturnValue({ lt: selectLt });
-    const select = vi.fn().mockReturnValue({ eq: selectEq });
+    const selectIn = vi.fn().mockReturnValue({ lt: selectLt });
+    const select = vi.fn().mockReturnValue({ in: selectIn });
 
     fromMock.mockImplementation((table: string) => {
       if (table === 'claims') {

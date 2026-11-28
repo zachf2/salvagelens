@@ -21,7 +21,6 @@ import type { AuthUser } from '../auth/auth-user';
 import type { Env } from '../config/env.schema';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { IfixitService } from '../ifixit/ifixit.service';
-import { MatchingService } from '../matching/matching.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 const InsertedDeviceSchema = z.object({
@@ -37,7 +36,6 @@ export class VisionService {
     private readonly supabase: SupabaseService,
     private readonly ifixit: IfixitService,
     private readonly embeddings: EmbeddingsService,
-    private readonly matching: MatchingService,
   ) {}
 
   async scan(
@@ -160,7 +158,7 @@ export class VisionService {
         brand: scan.brand,
         model: scan.model,
         hazard_tier: scan.hazard_tier,
-        status: 'AVAILABLE',
+        status: 'UNLISTED',
         weight_kg: scan.estimated_weight_kg,
         value_usd: scan.estimated_total_value_usd,
         teardown_steps: scan.teardown_steps,
@@ -200,15 +198,14 @@ export class VisionService {
   }
 
   /**
-   * Embed parts + insert inferred_parts + wishlist match — after the client
-   * already has device_id. Failures are logged; the device row remains valid.
+   * Embed parts + insert inferred_parts — after the client already has
+   * device_id. Wishlist matching runs on publish (catalog list), not scan.
    */
   private async finalizeScanAsync(
     deviceId: string,
     scan: DeviceScan,
   ): Promise<void> {
     await this.persistInferredParts(deviceId, scan);
-    await this.matching.matchAndNotify(deviceId);
   }
 
   private async persistInferredParts(

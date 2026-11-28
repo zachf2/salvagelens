@@ -37,7 +37,7 @@ Run NestJS as **one long-lived process** on Fly.io or Railway (cron expiry + Web
 
 ## Realtime map reads
 
-Harvester map Realtime intentionally lets authenticated clients `SELECT` devices in `AVAILABLE` / `CLAIMED` status. Org wishlist writes stay owner-scoped (`owner_id = auth.uid()`).
+Harvester map / catalog Realtime intentionally lets authenticated clients `SELECT` non-lockout devices in `AVAILABLE` / `CLAIMED` status (`UNLISTED` stays owner-only). Org wishlist writes stay owner-scoped (`owner_id = auth.uid()`). Scans land in inventory as `UNLISTED` until the owner lists them; claims start as `PENDING_APPROVAL` until the owner approves.
 
 ## Notes
 

@@ -34,6 +34,22 @@ export class ClaimsController {
     return this.claimsService.releaseExpired();
   }
 
+  @Post(':id/approve')
+  async approve(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ZodValidationPipe(z.string().uuid())) id: string,
+  ): Promise<ClaimDTO> {
+    return this.claimsService.approve(user, id);
+  }
+
+  @Post(':id/reject')
+  async reject(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ZodValidationPipe(z.string().uuid())) id: string,
+  ): Promise<{ ok: true }> {
+    return this.claimsService.reject(user, id);
+  }
+
   @Post(':id/complete')
   async complete(
     @CurrentUser() user: AuthUser,

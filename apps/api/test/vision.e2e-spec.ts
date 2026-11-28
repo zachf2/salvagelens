@@ -21,8 +21,6 @@ import { EmbeddingsModule } from '../src/embeddings/embeddings.module';
 import { EmbeddingsService } from '../src/embeddings/embeddings.service';
 import { IfixitModule } from '../src/ifixit/ifixit.module';
 import { IfixitService } from '../src/ifixit/ifixit.service';
-import { MatchingModule } from '../src/matching/matching.module';
-import { MatchingService } from '../src/matching/matching.service';
 import { PushModule } from '../src/push/push.module';
 import { SupabaseModule } from '../src/supabase/supabase.module';
 import { SupabaseService } from '../src/supabase/supabase.service';
@@ -100,7 +98,6 @@ class TestAuthGuard implements CanActivate {
     SupabaseModule,
     IfixitModule,
     EmbeddingsModule,
-    MatchingModule,
     PushModule,
   ],
   controllers: [VisionController],
@@ -156,10 +153,6 @@ describe('Vision scan e2e (Gemini mocked)', () => {
       .overrideProvider(IfixitService)
       .useValue({
         findGuideUrl: async () => null,
-      })
-      .overrideProvider(MatchingService)
-      .useValue({
-        matchAndNotify: vi.fn().mockResolvedValue([]),
       })
       .compile();
 

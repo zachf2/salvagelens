@@ -66,6 +66,30 @@ export async function postClaim(
   );
 }
 
+export async function approveClaim(
+  accessToken: string,
+  claimId: string,
+): Promise<ClaimDTO> {
+  return apiFetch(
+    `/api/v1/claims/${claimId}/approve`,
+    { method: 'POST', body: JSON.stringify({}) },
+    ClaimDTOSchema,
+    accessToken,
+  );
+}
+
+export async function rejectClaim(
+  accessToken: string,
+  claimId: string,
+): Promise<{ ok: true }> {
+  return apiFetch(
+    `/api/v1/claims/${claimId}/reject`,
+    { method: 'POST', body: JSON.stringify({}) },
+    z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
 export async function completeClaim(
   accessToken: string,
   claimId: string,
@@ -75,6 +99,18 @@ export async function completeClaim(
     `/api/v1/claims/${claimId}/complete`,
     { method: 'POST', body: JSON.stringify({ pin }) },
     z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
+export async function publishDevice(
+  accessToken: string,
+  deviceId: string,
+): Promise<{ ok: true; device_id: string }> {
+  return apiFetch(
+    `/api/v1/devices/${deviceId}/publish`,
+    { method: 'POST', body: JSON.stringify({}) },
+    z.object({ ok: z.literal(true), device_id: z.string().uuid() }),
     accessToken,
   );
 }

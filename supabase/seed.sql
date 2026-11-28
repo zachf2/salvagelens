@@ -241,7 +241,7 @@ values
     'Generic',
     'Countertop Microwave 900W',
     'HIGH_VOLTAGE_LOCKOUT',
-    'AVAILABLE',
+    'UNLISTED',
     12.5,
     0,
     '[]'::jsonb,
@@ -574,14 +574,14 @@ values
     '{"brand":"Bose","model":"Companion 2 Series III","open_chassis_components":["drivers","amp board","PSU"],"has_persistent_storage":false,"estimated_weight_kg":1.8,"salvageable_parts":[{"kind":"OTHER","label":"Speaker drivers OTHER","salvage_probability":0.7,"estimated_value_usd":10},{"kind":"PCB","label":"Amplifier PCB","salvage_probability":0.55,"estimated_value_usd":6},{"kind":"PSU","label":"Speaker wall-wart PSU","salvage_probability":0.8,"estimated_value_usd":4}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug power.","Open satellite and bass housings.","Lift drivers and amp board.","Bag PSU separately."],"ifixit_guide_url":null,"estimated_total_value_usd":20}'::jsonb,
     '/devices/arduino.jpg'
   ),
-  -- Lockouts owned by seed users only (inventory / depot flow — not public catalog)
+  -- Lockouts owned by seed users only (inventory / depot — UNLISTED forever)
   (
     'f2000000-0000-4000-8000-000000000001',
     '11111111-1111-4111-8111-111111111111',
     'APC',
     'Back-UPS 650',
     'HIGH_VOLTAGE_LOCKOUT',
-    'AVAILABLE',
+    'UNLISTED',
     6.8,
     0,
     '[]'::jsonb,
@@ -595,13 +595,28 @@ values
     'Sony',
     'Trinitron CRT 27in',
     'HIGH_VOLTAGE_LOCKOUT',
-    'AVAILABLE',
+    'UNLISTED',
     28.0,
     0,
     '[]'::jsonb,
     extensions.st_setsrid(extensions.st_makepoint(-80.9480, 46.6500), 4326)::extensions.geography,
     '{"brand":"Sony","model":"Trinitron CRT 27in","open_chassis_components":["CRT tube","flyback"],"has_persistent_storage":false,"estimated_weight_kg":28,"salvageable_parts":[],"hazard_tier":"HIGH_VOLTAGE_LOCKOUT","teardown_steps":[],"ifixit_guide_url":null,"estimated_total_value_usd":0}'::jsonb,
     '/devices/crt.jpg'
+  ),
+  -- Demo unlisted inventory item (owner can List in catalog)
+  (
+    'f3000000-0000-4000-8000-000000000001',
+    '22222222-2222-4222-8222-222222222222',
+    'Canon',
+    'PIXMA TS3320',
+    'SAFE_LOW_VOLTAGE',
+    'UNLISTED',
+    4.1,
+    14.0,
+    '["Unplug power and USB.","Open cartridge bay.","Remove rear cover screws.","Lift main board and carriage."]'::jsonb,
+    extensions.st_setsrid(extensions.st_makepoint(-80.9350, 46.4820), 4326)::extensions.geography,
+    '{"brand":"Canon","model":"PIXMA TS3320","open_chassis_components":["main board","carriage","PSU"],"has_persistent_storage":false,"estimated_weight_kg":4.1,"salvageable_parts":[{"kind":"PCB","label":"Inkjet printer main PCB","salvage_probability":0.55,"estimated_value_usd":8},{"kind":"PSU","label":"Printer internal PSU","salvage_probability":0.7,"estimated_value_usd":4},{"kind":"MOTOR","label":"Carriage stepper MOTOR","salvage_probability":0.65,"estimated_value_usd":2}],"hazard_tier":"SAFE_LOW_VOLTAGE","teardown_steps":["Unplug power and USB.","Open cartridge bay.","Remove rear cover screws.","Lift main board and carriage."],"ifixit_guide_url":null,"estimated_total_value_usd":14}'::jsonb,
+    '/devices/monitor.jpg'
   )
 on conflict (id) do update
 set

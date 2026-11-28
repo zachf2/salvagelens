@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const ClaimStatusSchema = z.enum([
+  'PENDING_APPROVAL',
   'ACTIVE',
   'COMPLETED',
   'EXPIRED',
@@ -24,9 +25,10 @@ export const ClaimCompleteRequestSchema = z.object({
 export type ClaimCompleteRequest = z.infer<typeof ClaimCompleteRequestSchema>;
 
 /**
- * Client-facing claim payload after create (and claimer reads that expose the PIN).
+ * Client-facing claim payload after create / approve / claimer reads.
  *
- * - `handoff_pin` is **response-only** cleartext (4 digits) for the claimer UI.
+ * - `handoff_pin` is **response-only** cleartext (4 digits) when the claim is
+ *   ACTIVE after owner approval. Pending requests have `handoff_pin: null`.
  * - The database stores `handoff_pin_hash` (bcrypt via pgcrypto), never the
  *   cleartext PIN. Do not treat this schema as a DB row shape.
  */
@@ -34,7 +36,10 @@ export const ClaimCreateResultSchema = z.object({
   id: z.string().uuid(),
   device_id: z.string().uuid(),
   claimer_id: z.string().uuid(),
-  handoff_pin: z.string().regex(/^\d{4}$/),
+  handoff_pin: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullable(),
   status: ClaimStatusSchema,
   expires_at: z.string().datetime(),
   created_at: z.string().datetime(),

@@ -14,6 +14,11 @@ real municipal / known Sudbury disposal sites.
 | `migrations/20261124120000_init.sql` | extensions, enums, tables, HNSW/GIST, CHECK, RPCs, RLS, Realtime, storage |
 | `migrations/20261127120000_real_app_product_lock.sql` | `devices.image_url`, catalog RLS (no public lockouts), withdraw/depot RPCs, `device-images` bucket |
 | `migrations/20261127123000_impact_leaderboard.sql` | impact / leaderboard |
+| `migrations/20261127195900_device_claim_status_enums.sql` | Add `UNLISTED` + `PENDING_APPROVAL` enum values (separate txn before use) |
+| `migrations/20261127200000_inventory_claim_approve.sql` | Inventory-first listing + claim approve/reject RPCs / RLS |
+| `migrations/20261127201000_claims_rls_no_recursion.sql` | Claims owner select via `viewer_owns_device` (breaks devices↔claims RLS recursion) |
+| `migrations/20261127202000_community_totals.sql` | Public `community_totals()` for landing stats |
+| `migrations/20261127203000_unlist_device.sql` | Owner unlist: `AVAILABLE` → `UNLISTED` (back to inventory, not delete) |
 | `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
 
@@ -43,6 +48,16 @@ npx supabase db reset --linked
 Or paste `supabase/seed.sql` into Dashboard → SQL Editor and run.
 
 ## Migrations
+
+Inventory-first listing + claim approval (enums `UNLISTED`, `PENDING_APPROVAL`, publish/approve/reject RPCs):
+
+```bash
+npx supabase db push
+# or:
+SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-inventory-claim-migration.mjs
+# optional seed refresh:
+SUPABASE_ACCESS_TOKEN=sbp_... APPLY_SEED=1 node scripts/apply-inventory-claim-migration.mjs
+```
 
 If the web app errors with `column devices.image_url does not exist`, the real-app migration is not on hosted yet. Apply with:
 

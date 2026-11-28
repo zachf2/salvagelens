@@ -3,9 +3,8 @@
 import { MapIcon, Squares2X2Icon } from '@heroicons/react/24/outline';
 import { Button, Chip, Label, Pagination, SearchField } from '@heroui/react';
 import L from 'leaflet';
-import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
@@ -45,7 +44,8 @@ function escapeHtml(value: string): string {
 }
 
 function popupHtml(device: DeviceRow): string {
-  return `<strong style="display:block;margin-bottom:4px;font-size:14px;">${escapeHtml(deviceTitle(device))}</strong><span style="color:var(--muted);font-size:12px;line-height:1.4;">${escapeHtml(pieceDescription(device))}</span>`;
+  const href = `/devices/${encodeURIComponent(device.id)}`;
+  return `<strong style="display:block;margin-bottom:4px;font-size:14px;">${escapeHtml(deviceTitle(device))}</strong><span style="display:block;color:var(--muted);font-size:12px;line-height:1.4;">${escapeHtml(pieceDescription(device))}</span><a href="${href}" style="display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:var(--accent);">View item</a>`;
 }
 
 function makePinIcon(tier: string): L.DivIcon {
@@ -67,7 +67,9 @@ function makePinIcon(tier: string): L.DivIcon {
 
 export function DeviceCatalog() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const highlightId = searchParams.get('device');
+  const [mapFocusId, setMapFocusId] = useState<string | null>(highlightId);
   const online = useOnlineStatus();
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -79,6 +81,7 @@ export function DeviceCatalog() {
   const [mapReady, setMapReady] = useState(false);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [viewerId, setViewerId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +89,10 @@ export function DeviceCatalog() {
 
     async function load() {
       setError(null);
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!cancelled) {
+        setViewerId(sessionData.session?.user.id ?? null);
+      }
       const { rows, error: queryError } = await loadDeviceRows(
         (columns) =>
           supabase
@@ -130,16 +137,24 @@ export function DeviceCatalog() {
     };
   }, []);
 
+  const listed = useMemo(
+    () =>
+      devices.filter(
+        (device) => !viewerId || device.donor_id !== viewerId,
+      ),
+    [devices, viewerId],
+  );
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return devices.filter((device) => {
-      if (!needle) {
-        return true;
-      }
+    if (!needle) {
+      return listed;
+    }
+    return listed.filter((device) => {
       const haystack = `${deviceTitle(device)} ${device.owner_name}`.toLowerCase();
       return haystack.includes(needle);
     });
-  }, [devices, query]);
+  }, [listed, query]);
 
   useEffect(() => {
     setPage(1);
@@ -242,17 +257,15 @@ export function DeviceCatalog() {
     }
 
     map.invalidateSize();
-    if (located.length > 0) {
+    const focusId = mapFocusId ?? highlightId;
+    const focus = focusId ? markersRef.current.get(focusId) : undefined;
+    if (focus) {
+      map.setView(focus.getLatLng(), 15);
+      focus.openPopup();
+    } else if (located.length > 0) {
       map.fitBounds(L.latLngBounds(located), { padding: [40, 40], maxZoom: 14 });
     }
-
-    if (highlightId) {
-      const marker = markersRef.current.get(highlightId);
-      if (marker) {
-        marker.openPopup();
-      }
-    }
-  }, [filtered, highlightId, mapReady]);
+  }, [filtered, highlightId, mapFocusId, mapReady]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -261,25 +274,32 @@ export function DeviceCatalog() {
   const unlocated = filtered.filter((device) => !device.latLng).length;
   const showingMap = view === 'map';
   const countLabel =
-    filtered.length === devices.length
-      ? `${devices.length} ${devices.length === 1 ? 'piece' : 'pieces'}.`
-      : `${filtered.length} of ${devices.length} ${devices.length === 1 ? 'piece' : 'pieces'}.`;
+    filtered.length === listed.length
+      ? `${listed.length} ${listed.length === 1 ? 'piece' : 'pieces'}.`
+      : `${filtered.length} of ${listed.length} ${listed.length === 1 ? 'piece' : 'pieces'}.`;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="catalog-page flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Catalog</h1>
           <p className="mt-2 max-w-xl text-sm text-muted">
             Tech waiting to be recycled. Lockouts stay in your inventory.
-            {devices.length > 0 ? ` ${countLabel}` : ''}
+            {listed.length > 0 ? ` ${countLabel}` : ''}
           </p>
         </div>
         <Button
           variant="secondary"
           className="shrink-0 self-start"
           aria-pressed={showingMap}
-          onPress={() => setView(showingMap ? 'catalog' : 'map')}
+          onPress={() => {
+            if (showingMap) {
+              setView('catalog');
+              return;
+            }
+            setMapFocusId(null);
+            setView('map');
+          }}
         >
           {showingMap ? (
             <Squares2X2Icon className="h-5 w-5" aria-hidden />
@@ -331,36 +351,53 @@ export function DeviceCatalog() {
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {pageItems.map((device) => (
             <li key={device.id}>
-              <Link href={`/devices/${device.id}`} className="block h-full">
-                <Panel
-                  className={
-                    highlightId === device.id
-                      ? 'flex h-full flex-col gap-3 p-4 ring-2 ring-accent'
-                      : 'flex h-full flex-col gap-3 p-4'
-                  }
-                >
-                  <DeviceThumbnail
-                    src={resolveDeviceImage(device)}
-                    alt={deviceTitle(device)}
-                    size="md"
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <HazardChip tier={device.hazard_tier} />
-                    <Chip size="sm" variant="secondary">
-                      {device.status}
-                    </Chip>
-                  </div>
-                  <h2 className="text-lg font-semibold break-words text-foreground">
-                    {deviceTitle(device)}
-                  </h2>
-                  <p className="text-sm text-muted">{pieceDescription(device)}</p>
-                </Panel>
-              </Link>
+              <Panel
+                className={
+                  highlightId === device.id || mapFocusId === device.id
+                    ? 'flex h-full flex-col gap-3 p-4 ring-2 ring-accent'
+                    : 'flex h-full flex-col gap-3 p-4'
+                }
+              >
+                <DeviceThumbnail
+                  src={resolveDeviceImage(device)}
+                  alt={deviceTitle(device)}
+                  size="md"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <HazardChip tier={device.hazard_tier} />
+                  <Chip size="sm" variant="secondary">
+                    {device.status}
+                  </Chip>
+                </div>
+                <h2 className="text-lg font-semibold break-words text-foreground">
+                  {deviceTitle(device)}
+                </h2>
+                <p className="text-sm text-muted">{pieceDescription(device)}</p>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onPress={() => router.push(`/devices/${device.id}`)}
+                  >
+                    View item
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isDisabled={!device.latLng}
+                    onPress={() => {
+                      setMapFocusId(device.id);
+                      setView('map');
+                    }}
+                  >
+                    View in map
+                  </Button>
+                </div>
+              </Panel>
             </li>
           ))}
           {filtered.length === 0 && !error && !loading ? (
             <li className="text-sm text-muted sm:col-span-2 xl:col-span-3">
-              {devices.length === 0
+              {listed.length === 0
                 ? 'No tech in the catalog yet.'
                 : 'No pieces match.'}
             </li>

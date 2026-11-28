@@ -13,8 +13,10 @@ import { TrustPanel } from '@/components/trust/TrustPanel';
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
 import { Panel } from '@/components/ui/panel';
+import { publishDevice } from '@/lib/api';
 import { resolveDeviceImage } from '@/lib/device-images';
 import { deviceTitle } from '@/lib/devices';
+import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
 import { useDeviceScan } from '@/lib/use-device-scan';
 
@@ -26,13 +28,19 @@ export default function DeviceDetailPage() {
     useDeviceScan(deviceId);
   const [lockoutOpen, setLockoutOpen] = useState(true);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewerReady, setViewerReady] = useState(false);
   const [routeBusy, setRouteBusy] = useState(false);
-  const [routeError, setRouteError] = useState<string | null>(null);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [unlistBusy, setUnlistBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [listedLocally, setListedLocally] = useState(false);
+  const [unlistedLocally, setUnlistedLocally] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
     void supabase.auth.getSession().then(({ data }) => {
       setViewerId(data.session?.user.id ?? null);
+      setViewerReady(true);
     });
   }, []);
 
@@ -40,9 +48,19 @@ export default function DeviceDetailPage() {
     (device?.donor_id && viewerId && device.donor_id === viewerId) ||
       (fromScanHandoff && viewerId),
   );
-  const backHref = device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? '/inventory' : '/catalog';
+  const status = unlistedLocally
+    ? 'UNLISTED'
+    : listedLocally && device?.status === 'UNLISTED'
+      ? 'AVAILABLE'
+      : device?.status;
+  const backHref =
+    device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' || status === 'UNLISTED'
+      ? '/inventory'
+      : '/catalog';
   const backLabel =
-    device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' ? 'Back to inventory' : 'Back to catalog';
+    device?.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT' || status === 'UNLISTED'
+      ? 'Back to inventory'
+      : 'Back to catalog';
 
   const backButton = (
     <Button
@@ -76,20 +94,56 @@ export default function DeviceDetailPage() {
   }
 
   const isLockout = scan.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT';
+  const isUnlisted = status === 'UNLISTED';
+  const isAvailable = status === 'AVAILABLE';
 
   async function routeToDepot(id: string) {
     setRouteBusy(true);
-    setRouteError(null);
+    setActionError(null);
     const supabase = createClient();
     const { error: rpcError } = await supabase.rpc('route_device_to_depot', {
       p_device_id: id,
     });
     setRouteBusy(false);
     if (rpcError) {
-      setRouteError(rpcError.message);
+      setActionError(rpcError.message);
       return;
     }
     router.push(`/depots?from=lockout&device=${encodeURIComponent(id)}`);
+  }
+
+  async function onUnlist(id: string) {
+    setUnlistBusy(true);
+    setActionError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('unlist_device', {
+      p_device_id: id,
+    });
+    setUnlistBusy(false);
+    if (rpcError) {
+      setActionError(rpcError.message);
+      return;
+    }
+    setListedLocally(false);
+    setUnlistedLocally(true);
+  }
+
+  async function onPublish(id: string) {
+    setPublishBusy(true);
+    setActionError(null);
+    try {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new Error('Sign in required');
+      }
+      await publishDevice(token, id);
+      setUnlistedLocally(false);
+      setListedLocally(true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Publish failed');
+    } finally {
+      setPublishBusy(false);
+    }
   }
 
   return (
@@ -115,7 +169,7 @@ export default function DeviceDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           <HazardChip tier={scan.hazard_tier} />
           <Chip size="sm" variant="secondary">
-            {device.status}
+            {isUnlisted ? 'In inventory' : status}
           </Chip>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight break-words text-foreground sm:text-3xl">
@@ -133,6 +187,8 @@ export default function DeviceDetailPage() {
         scannedAt={device.created_at}
         hazardTier={scan.hazard_tier}
         deviceId={device.id}
+        canReport={!isOwner}
+        reportReady={viewerReady}
       />
 
       <section className="space-y-3" aria-labelledby="key-figures">
@@ -220,7 +276,7 @@ export default function DeviceDetailPage() {
         </Panel>
       )}
 
-      {isLockout || device.status === 'AVAILABLE' ? (
+      {isLockout || isUnlisted || (isAvailable && viewerReady) ? (
         <Panel className="flex flex-wrap items-center gap-3 p-5">
           {isLockout ? (
             isOwner ? (
@@ -232,12 +288,38 @@ export default function DeviceDetailPage() {
                 Only the owner can route this lockout to a depot.
               </p>
             )
-          ) : (
-            <ClaimButton deviceId={device.id} />
-          )}
-          {routeError ? (
+          ) : isUnlisted && isOwner ? (
+            <>
+              <Button
+                isPending={publishBusy}
+                onPress={() => void onPublish(device.id)}
+              >
+                List in catalog
+              </Button>
+              <p className="text-sm text-muted">
+                This device is in your inventory only until you list it.
+              </p>
+            </>
+          ) : isAvailable && !isOwner ? (
+            <ClaimButton deviceId={device.id} donorId={device.donor_id} />
+          ) : isAvailable && isOwner ? (
+            <>
+              <Button isPending={unlistBusy} onPress={() => void onUnlist(device.id)}>
+                Unlist
+              </Button>
+              <p className="text-sm text-muted">
+                Listed in the catalog. Unlist to return it to your inventory.
+                Claim requests appear under Claims.
+              </p>
+            </>
+          ) : isUnlisted && !isOwner ? (
+            <p className="text-sm text-muted">
+              This device is not listed in the public catalog.
+            </p>
+          ) : null}
+          {actionError ? (
             <p className="w-full text-sm text-danger" role="alert">
-              {routeError}
+              {actionError}
             </p>
           ) : null}
         </Panel>

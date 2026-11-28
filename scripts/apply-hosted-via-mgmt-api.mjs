@@ -61,6 +61,26 @@ const migRealApp = readFileSync(
   join(ROOT, 'supabase/migrations/20261127120000_real_app_product_lock.sql'),
   'utf8',
 );
+const migDeviceClaimEnums = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127195900_device_claim_status_enums.sql'),
+  'utf8',
+);
+const migInventoryClaim = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127200000_inventory_claim_approve.sql'),
+  'utf8',
+);
+const migClaimsRls = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127201000_claims_rls_no_recursion.sql'),
+  'utf8',
+);
+const migCommunityTotals = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127202000_community_totals.sql'),
+  'utf8',
+);
+const migUnlist = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127203000_unlist_device.sql'),
+  'utf8',
+);
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
 const migResult = await runSql('migration_init', migInit);
@@ -68,6 +88,34 @@ if (!migResult.ok) process.exit(1);
 
 const realAppResult = await runSql('migration_real_app', migRealApp);
 if (!realAppResult.ok) process.exit(1);
+
+// Enum ADD VALUE must commit before later statements use the labels.
+const enumResult = await runSql(
+  'migration_device_claim_status_enums',
+  migDeviceClaimEnums,
+);
+if (!enumResult.ok) process.exit(1);
+
+const inventoryClaimResult = await runSql(
+  'migration_inventory_claim_approve',
+  migInventoryClaim,
+);
+if (!inventoryClaimResult.ok) process.exit(1);
+
+const claimsRlsResult = await runSql(
+  'migration_claims_rls_no_recursion',
+  migClaimsRls,
+);
+if (!claimsRlsResult.ok) process.exit(1);
+
+const communityTotalsResult = await runSql(
+  'migration_community_totals',
+  migCommunityTotals,
+);
+if (!communityTotalsResult.ok) process.exit(1);
+
+const unlistResult = await runSql('migration_unlist_device', migUnlist);
+if (!unlistResult.ok) process.exit(1);
 
 // Best-effort: mark migrations applied so future db push skips them
 await runSql(
@@ -78,14 +126,26 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     begin
       insert into supabase_migrations.schema_migrations (version)
-      values ('20261124120000'), ('20261127120000')
+      values
+        ('20261124120000'),
+        ('20261127120000'),
+        ('20261127195900'),
+        ('20261127200000'),
+        ('20261127201000'),
+        ('20261127202000'),
+        ('20261127203000')
       on conflict do nothing;
     exception when others then
       begin
         insert into supabase_migrations.schema_migrations (version, name)
         values
           ('20261124120000', 'init'),
-          ('20261127120000', 'real_app_product_lock')
+          ('20261127120000', 'real_app_product_lock'),
+          ('20261127195900', 'device_claim_status_enums'),
+          ('20261127200000', 'inventory_claim_approve'),
+          ('20261127201000', 'claims_rls_no_recursion'),
+          ('20261127202000', 'community_totals'),
+          ('20261127203000', 'unlist_device')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;
@@ -106,7 +166,7 @@ await runSql(
 );
 await runSql(
   'verify_procs',
-  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim') order by 1;",
+  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim','publish_device','approve_claim','reject_claim') order by 1;",
 );
 await runSql(
   'verify_wishlists',

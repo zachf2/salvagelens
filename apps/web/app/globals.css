@@ -142,20 +142,31 @@ body {
   min-height: 100dvh;
 }
 
-.app-shell-pin {
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
+@media (min-width: 768px) {
+  .app-shell-pin {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-shell-pin .app-main,
+  .app-shell-pin .app-content,
+  .app-shell-pin .route-slide {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    overflow: hidden;
+  }
 }
 
-.app-shell-pin .app-main,
-.app-shell-pin .app-content,
-.app-shell-pin .route-slide {
-  display: flex;
-  min-height: 0;
-  flex: 1 1 auto;
-  flex-direction: column;
-  overflow: hidden;
+@media (max-width: 767px) {
+  .catalog-page,
+  .catalog-results {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
 }
 
 .app-navbar {
@@ -164,7 +175,7 @@ body {
   right: 0;
   left: 0;
   z-index: 40;
-  background: transparent;
+  background-color: var(--background);
 }
 
 .app-bar {
@@ -256,7 +267,7 @@ body {
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1099px) {
   .app-bar {
     display: grid;
     height: auto;
@@ -349,7 +360,7 @@ body {
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1099px) {
   .nav-item-text {
     position: absolute;
     width: 1px;

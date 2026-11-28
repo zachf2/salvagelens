@@ -9,6 +9,7 @@ describe('MatchingService', () => {
   const ownerId = '22222222-2222-2222-2222-222222222222';
 
   let rpc: ReturnType<typeof vi.fn>;
+  let fromMock: ReturnType<typeof vi.fn>;
   let pushSend: ReturnType<typeof vi.fn>;
   let service: MatchingService;
 
@@ -16,8 +17,16 @@ describe('MatchingService', () => {
     rpc = vi.fn();
     pushSend = vi.fn().mockResolvedValue(undefined);
 
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { status: 'AVAILABLE', hazard_tier: 'SAFE_LOW_VOLTAGE' },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    fromMock = vi.fn().mockReturnValue({ select });
+
     const supabase = {
-      admin: { rpc },
+      admin: { rpc, from: fromMock },
     } as unknown as SupabaseService;
 
     const push = {
@@ -53,6 +62,21 @@ describe('MatchingService', () => {
       org_name: 'Sudbury Robotics Club',
       similarity: 0.91,
     });
+  });
+
+  it('skips matching when device is UNLISTED', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { status: 'UNLISTED', hazard_tier: 'SAFE_LOW_VOLTAGE' },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    fromMock.mockReturnValue({ select });
+
+    const matches = await service.matchAndNotify(deviceId);
+    expect(matches).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(pushSend).not.toHaveBeenCalled();
   });
 
   it('throws when RPC returns an error', async () => {
