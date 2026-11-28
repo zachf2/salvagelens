@@ -28,6 +28,18 @@ const InsertedDeviceSchema = z.object({
   id: z.string().uuid(),
 });
 
+/** Pinned Gemini Flash model for salvage vision (prefs / #6). */
+const VISION_MODEL_ID = 'gemini-3.8-flash' as const;
+
+/**
+ * Schema sent to Gemini structured output. Looser than DeviceScanSchema so
+ * unsupported JSON-Schema constraints (e.g. format:uri on ifixit_guide_url)
+ * do not reject the request; we normalize + re-parse after.
+ */
+const VisionGenerationSchema = DeviceScanSchema.extend({
+  ifixit_guide_url: z.string().nullable(),
+});
+
 @Injectable()
 export class VisionService {
   private readonly logger = new Logger(VisionService.name);
@@ -120,13 +132,27 @@ export class VisionService {
     const imageParts = request.frames_base64.map((data) => ({
       type: 'image' as const,
       image: data,
-      mimeType: request.mime_type,
+      mediaType: request.mime_type,
     }));
 
     try {
-      const { object } = await generateObject({
-        model: google('gemini-3.8-flash'),
-        schema: DeviceScanSchema,
+      // gemini-3.8-flash defaults to medium thinking; that adds latency and
+      // needs an AI SDK that speaks Gemini 3 thinkingConfig. Keep thinking
+      // low for interactive scan UX; @ai-sdk/google must be >=2.0.96.
+      // Cast args: AI SDK 5 + Zod 3 hits TS2589 (excessively deep) on generateObject
+      // generics. Runtime output is still validated via DeviceScanSchema.parse.
+      type VisionGen = z.infer<typeof VisionGenerationSchema>;
+      const result = (await generateObject({
+        model: google(VISION_MODEL_ID),
+        schema: VisionGenerationSchema,
+        abortSignal: AbortSignal.timeout(90_000),
+        providerOptions: {
+          google: {
+            thinkingConfig: {
+              thinkingLevel: 'low',
+            },
+          },
+        },
         messages: [
           {
             role: 'user',
@@ -139,19 +165,33 @@ export class VisionService {
                   'Set hazard_tier carefully: HIGH_VOLTAGE_LOCKOUT for CRT, microwave, UPS lead-acid, swollen LiPo, laser-printer fuser;',
                   'BATTERY_CAUTION for intact batteries; SAFE_LOW_VOLTAGE otherwise.',
                   'If HIGH_VOLTAGE_LOCKOUT, teardown_steps must be an empty array.',
-                  'ifixit_guide_url may be null.',
+                  'ifixit_guide_url may be null (prefer null over inventing a URL).',
                 ].join(' '),
               },
               ...imageParts,
             ],
           },
         ],
-      });
+      } as never)) as { object: VisionGen };
 
-      return DeviceScanSchema.parse(object);
+      const object = result.object;
+      const ifixit =
+        object.ifixit_guide_url &&
+        /^https?:\/\//i.test(object.ifixit_guide_url)
+          ? object.ifixit_guide_url
+          : null;
+
+      return DeviceScanSchema.parse({
+        ...object,
+        ifixit_guide_url: ifixit,
+      });
     } catch (err) {
+      const detail =
+        err instanceof Error
+          ? `${err.name}: ${err.message}`
+          : 'unknown';
       this.logger.error(
-        `Gemini vision failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        `Gemini vision failed (model=${VISION_MODEL_ID}): ${detail}`,
       );
       throw new HttpException(
         'Vision model failed',
