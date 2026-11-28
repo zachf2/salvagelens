@@ -9,9 +9,14 @@ import {
 import { AppModule } from './app.module';
 
 async function bootstrap(): Promise<void> {
+  // Vision scans POST multi-frame JPEG base64; default Fastify bodyLimit is 1MB.
+  // requestTimeout 0 = no app-level cut (Railway edge still ~5 min idle / 15 min).
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(),
+    new FastifyAdapter({
+      bodyLimit: 12 * 1024 * 1024,
+      requestTimeout: 0,
+    }),
   );
 
   app.setGlobalPrefix('api/v1');
