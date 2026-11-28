@@ -6,7 +6,7 @@ Turborepo + pnpm monorepo for SalvageLens (Gemini vision + Gemini embeddings · 
 
 | Path | Role |
 |------|------|
-| `apps/web` | Next.js 15 App Router PWA |
+| `apps/web` | Next.js 15 App Router PWA (`public/sw.js` + manifest; Account → Install app) |
 | `apps/api` | NestJS + Fastify |
 | `packages/shared` | Zod contracts + inferred types |
 

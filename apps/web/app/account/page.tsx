@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { InstallAppButton } from '@/components/pwa/install-app-button';
 import { EnablePushButton } from '@/components/push/EnablePushButton';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Panel } from '@/components/ui/panel';
@@ -149,6 +150,15 @@ export default function AccountPage() {
           </p>
         </div>
         <ThemeToggle />
+      </Panel>
+
+      <Panel className="space-y-3 p-5">
+        <h2 className="text-lg font-semibold text-foreground">Install app</h2>
+        <p className="text-sm text-muted">
+          Add SalvageLens to your home screen for a standalone window and faster
+          relaunch.
+        </p>
+        <InstallAppButton />
       </Panel>
 
       <Panel className="space-y-3 p-5">
