@@ -14,6 +14,7 @@ import { resolveDeviceImage } from '@/lib/device-images';
 import {
   DEVICE_SELECT_LIST,
   DEVICE_SELECT_LIST_NO_IMAGE,
+  DEVICE_SELECT_LIST_NO_MEETUP,
   deviceTitle,
   loadDeviceRows,
   type DeviceRow,
@@ -32,7 +33,13 @@ function pieceDescription(device: DeviceRow): string {
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^\w/, (letter) => letter.toUpperCase());
-  return `${status} · ${HAZARD_LABEL[device.hazard_tier]} · Owner: ${device.owner_name} · ${Number(device.weight_kg).toFixed(1)} kg · $${Number(device.value_usd).toFixed(2)}`;
+  const meetup =
+    device.hide_meetup_until_approved === false
+      ? device.meetup_label
+        ? ` · Meetup: ${device.meetup_label}`
+        : ''
+      : ' · Approx. meetup area';
+  return `${status} · ${HAZARD_LABEL[device.hazard_tier]} · Owner: ${device.owner_name} · ${Number(device.weight_kg).toFixed(1)} kg · $${Number(device.value_usd).toFixed(2)}${meetup}`;
 }
 
 function escapeHtml(value: string): string {
@@ -104,6 +111,7 @@ export function DeviceCatalog() {
             .order('created_at', { ascending: false }),
         DEVICE_SELECT_LIST,
         DEVICE_SELECT_LIST_NO_IMAGE,
+        DEVICE_SELECT_LIST_NO_MEETUP,
       );
 
       if (cancelled) {
@@ -368,6 +376,11 @@ export function DeviceCatalog() {
                   <Chip size="sm" variant="secondary">
                     {device.status}
                   </Chip>
+                  {device.hide_meetup_until_approved !== false ? (
+                    <Chip size="sm" variant="secondary">
+                      Approx. pin
+                    </Chip>
+                  ) : null}
                 </div>
                 <h2 className="text-lg font-semibold break-words text-foreground">
                   {deviceTitle(device)}
@@ -380,17 +393,18 @@ export function DeviceCatalog() {
                   >
                     View item
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    isDisabled={!device.latLng}
-                    onPress={() => {
-                      setMapFocusId(device.id);
-                      setView('map');
-                    }}
-                  >
-                    View in map
-                  </Button>
+                  {device.latLng ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        setMapFocusId(device.id);
+                        setView('map');
+                      }}
+                    >
+                      View in map
+                    </Button>
+                  ) : null}
                 </div>
               </Panel>
             </li>

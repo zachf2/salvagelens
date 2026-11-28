@@ -4,6 +4,7 @@ import {
   VisionScanResponseSchema,
   type ClaimCreateRequest,
   type ClaimDTO,
+  type DevicePublishRequest,
   type PushSubscription,
   type VisionScanRequest,
   type VisionScanResponse,
@@ -106,10 +107,11 @@ export async function completeClaim(
 export async function publishDevice(
   accessToken: string,
   deviceId: string,
+  body: DevicePublishRequest,
 ): Promise<{ ok: true; device_id: string }> {
   return apiFetch(
     `/api/v1/devices/${deviceId}/publish`,
-    { method: 'POST', body: JSON.stringify({}) },
+    { method: 'POST', body: JSON.stringify(body) },
     z.object({ ok: z.literal(true), device_id: z.string().uuid() }),
     accessToken,
   );

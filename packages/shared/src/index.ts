@@ -38,3 +38,16 @@ export {
   type HazardOverrideInput,
 } from './safety-override.js';
 export { EMBEDDING_DIMS } from './embedding.js';
+export {
+  DevicePublishRequestSchema,
+  DeviceMeetupSchema,
+  type DevicePublishRequest,
+  type DeviceMeetup,
+} from './meetup.js';
+export {
+  ClaimMessageCreateSchema,
+  ClaimMessageSchema,
+  moderateClaimMessage,
+  type ClaimMessageCreate,
+  type ClaimMessage,
+} from './chat-moderation.js';

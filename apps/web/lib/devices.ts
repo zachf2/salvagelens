@@ -22,6 +22,8 @@ export const DeviceRowSchema = z.object({
   teardown_steps: z.array(z.string()).nullable().optional(),
   scan_payload: z.unknown().nullable().optional(),
   location: z.unknown().nullable().optional(),
+  meetup_label: z.string().nullable().optional(),
+  hide_meetup_until_approved: z.boolean().optional(),
   created_at: z.string().optional(),
   donor_id: z.string().uuid().optional(),
   image_url: z.string().nullable().optional(),
@@ -53,6 +55,8 @@ export type DeviceRow = {
   teardown_steps?: string[] | null;
   scan_payload?: unknown | null;
   location?: unknown | null;
+  meetup_label?: string | null;
+  hide_meetup_until_approved?: boolean;
   created_at?: string;
   donor_id?: string;
   image_url?: string | null;
@@ -75,6 +79,8 @@ export const DEVICE_SELECT = [
   'teardown_steps',
   'scan_payload',
   'location',
+  'meetup_label',
+  'hide_meetup_until_approved',
   'created_at',
   'donor_id',
   'image_url',
@@ -90,6 +96,8 @@ export const DEVICE_SELECT_LIST = [
   'weight_kg',
   'value_usd',
   'location',
+  'meetup_label',
+  'hide_meetup_until_approved',
   'created_at',
   'donor_id',
   'image_url',
@@ -100,6 +108,15 @@ export const DEVICE_SELECT_LIST = [
 export const DEVICE_SELECT_NO_IMAGE = DEVICE_SELECT.replace(', image_url', '');
 export const DEVICE_SELECT_LIST_NO_IMAGE = DEVICE_SELECT_LIST.replace(
   ', image_url',
+  '',
+);
+
+const MEETUP_COLS = ', meetup_label, hide_meetup_until_approved';
+
+/** Fallback when meetup columns are not on hosted yet. */
+export const DEVICE_SELECT_NO_MEETUP = DEVICE_SELECT.replace(MEETUP_COLS, '');
+export const DEVICE_SELECT_LIST_NO_MEETUP = DEVICE_SELECT_LIST.replace(
+  MEETUP_COLS,
   '',
 );
 
@@ -119,6 +136,8 @@ export function normalizeDevice(row: unknown): DeviceRow {
     teardown_steps: parsed.teardown_steps,
     scan_payload: parsed.scan_payload,
     location: parsed.location,
+    meetup_label: parsed.meetup_label ?? null,
+    hide_meetup_until_approved: parsed.hide_meetup_until_approved ?? true,
     created_at: parsed.created_at,
     donor_id: parsed.donor_id,
     image_url: parsed.image_url,
@@ -151,33 +170,79 @@ type QueryResult = {
   error: { message: string } | null;
 };
 
+function isMissingMeetupColumnError(message: string): boolean {
+  return (
+    /meetup_label|hide_meetup_until_approved|meetup_location/i.test(message) &&
+    /does not exist|schema cache/i.test(message)
+  );
+}
+
+function toList(data: unknown): unknown[] {
+  if (Array.isArray(data)) {
+    return data;
+  }
+  return data ? [data] : [];
+}
+
 export async function loadDeviceRows(
   run: (columns: string) => PromiseLike<QueryResult>,
   columnsWithImage: string,
   columnsWithoutImage: string,
+  columnsWithoutMeetup?: string,
 ): Promise<{ rows: DeviceRow[]; error: string | null }> {
   const first = await run(columnsWithImage);
   if (!first.error) {
-    const list = Array.isArray(first.data)
-      ? first.data
-      : first.data
-        ? [first.data]
-        : [];
-    return { rows: list.map((row) => normalizeDevice(row)), error: null };
+    return {
+      rows: toList(first.data).map((row) => normalizeDevice(row)),
+      error: null,
+    };
   }
-  if (!isMissingImageUrlColumnError(first.error.message)) {
-    return { rows: [], error: first.error.message };
+
+  const msg = first.error.message;
+  if (columnsWithoutMeetup && isMissingMeetupColumnError(msg)) {
+    const fallback = await run(columnsWithoutMeetup);
+    if (!fallback.error) {
+      return {
+        rows: toList(fallback.data).map((row) => normalizeDevice(row)),
+        error: null,
+      };
+    }
+    if (!isMissingImageUrlColumnError(fallback.error.message)) {
+      return { rows: [], error: fallback.error.message };
+    }
+    const third = await run(columnsWithoutImage.replace(MEETUP_COLS, ''));
+    if (third.error) {
+      return { rows: [], error: third.error.message };
+    }
+    return {
+      rows: toList(third.data).map((row) => normalizeDevice(row)),
+      error: null,
+    };
+  }
+
+  if (!isMissingImageUrlColumnError(msg)) {
+    return { rows: [], error: msg };
   }
   const second = await run(columnsWithoutImage);
   if (second.error) {
+    if (columnsWithoutMeetup && isMissingMeetupColumnError(second.error.message)) {
+      const noMeetupNoImage = await run(
+        columnsWithoutMeetup.replace(', image_url', ''),
+      );
+      if (noMeetupNoImage.error) {
+        return { rows: [], error: noMeetupNoImage.error.message };
+      }
+      return {
+        rows: toList(noMeetupNoImage.data).map((row) => normalizeDevice(row)),
+        error: null,
+      };
+    }
     return { rows: [], error: second.error.message };
   }
-  const list = Array.isArray(second.data)
-    ? second.data
-    : second.data
-      ? [second.data]
-      : [];
-  return { rows: list.map((row) => normalizeDevice(row)), error: null };
+  return {
+    rows: toList(second.data).map((row) => normalizeDevice(row)),
+    error: null,
+  };
 }
 
 export async function loadDeviceById(
@@ -187,7 +252,12 @@ export async function loadDeviceById(
   const run = (columns: string) =>
     supabase.from('devices').select(columns).eq('id', deviceId).maybeSingle();
 
-  const result = await loadDeviceRows(run, DEVICE_SELECT, DEVICE_SELECT_NO_IMAGE);
+  const result = await loadDeviceRows(
+    run,
+    DEVICE_SELECT,
+    DEVICE_SELECT_NO_IMAGE,
+    DEVICE_SELECT_NO_MEETUP,
+  );
   if (result.error) {
     return { device: null, error: result.error };
   }
