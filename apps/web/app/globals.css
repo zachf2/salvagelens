@@ -571,13 +571,45 @@ button,
   animation: push-success 420ms var(--ease-out) both;
 }
 
+@keyframes landing-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-landing-section {
+  animation: landing-section-in 480ms var(--ease-out) both;
+}
+
+.anim-landing-item {
+  animation: landing-item-in 360ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .route-slide,
   .anim-drawer,
   .anim-lockout,
   .anim-pin-pop,
   .anim-claim-reveal,
-  .anim-push-success {
+  .anim-push-success,
+  .anim-landing-section,
+  .anim-landing-item {
     animation: none !important;
   }
 
