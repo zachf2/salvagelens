@@ -6,6 +6,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { LandingCatalogSection } from '@/components/landing/landing-catalog-section';
+import { LandingDepotsSection } from '@/components/landing/landing-depots-section';
+import { LandingImpactSection } from '@/components/landing/landing-impact-section';
 import { AppFooter } from '@/components/layout/app-footer';
 import { createClient } from '@/lib/supabase/client';
 
@@ -47,82 +50,6 @@ function CtaButton({
         <ArrowRightIcon className="hover-arrow" aria-hidden />
       </Button>
     </span>
-  );
-}
-
-type CommunityTotals = {
-  devices: number;
-  kg: number;
-  usd: number;
-};
-
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function TotalsRow() {
-  const [totals, setTotals] = useState<CommunityTotals | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const supabase = createClient();
-
-    void supabase.rpc('community_totals').then(({ data, error }) => {
-      if (!active || error || data == null) {
-        return;
-      }
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!row || typeof row !== 'object') {
-        return;
-      }
-      const record = row as Record<string, unknown>;
-      setTotals({
-        devices: Number(record.devices),
-        kg: Number(record.kg_diverted),
-        usd: Number(record.value_saved_usd),
-      });
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const items = [
-    {
-      label: 'Devices scanned',
-      value: totals ? totals.devices.toLocaleString() : '—',
-    },
-    {
-      label: 'Diverted',
-      value: totals ? `${totals.kg.toFixed(1)} kg` : '—',
-    },
-    {
-      label: 'Value saved',
-      value: totals ? formatUsd(totals.usd) : '—',
-    },
-  ];
-
-  return (
-    <section
-      aria-label="Community totals"
-      className="mx-auto w-full max-w-3xl px-4 pb-12 sm:px-6"
-    >
-      <dl className="grid grid-cols-3 gap-2 px-4 py-8 text-center sm:gap-6 sm:px-8 sm:py-10">
-        {items.map((item) => (
-          <div key={item.label} className="min-w-0">
-            <dt className="text-xs text-muted sm:text-sm">{item.label}</dt>
-            <dd className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-foreground sm:text-5xl">
-              {item.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
 
@@ -193,7 +120,13 @@ export default function HomePage(): ReactNode {
 
         <RecycleMark className="h-36 w-36 shrink-0 text-accent min-[420px]:h-48 min-[420px]:w-48 sm:h-64 sm:w-64 md:h-[22rem] md:w-[22rem]" />
       </main>
-      <TotalsRow />
+
+      <div className="flex flex-col gap-16 pb-16 pt-4 md:gap-20 md:pb-20 md:pt-6">
+        <LandingCatalogSection signedIn={signedIn} />
+        <LandingDepotsSection signedIn={signedIn} />
+        <LandingImpactSection signedIn={signedIn} />
+      </div>
+
       <AppFooter />
     </div>
   );

@@ -20,6 +20,7 @@ real municipal / known Sudbury disposal sites.
 | `migrations/20261127202000_community_totals.sql` | Public `community_totals()` for landing stats |
 | `migrations/20261127203000_unlist_device.sql` | Owner unlist: `AVAILABLE` → `UNLISTED` (back to inventory, not delete) |
 | `migrations/20261128010000_meetup_claim_chat.sql` | Meetup pin on publish, hide-until-approved fuzzing, `claim_messages` + censorship RPC |
+| `migrations/20261128020000_landing_live_sections.sql` | Public `landing_catalog_preview` + `landing_depots` for marketing page |
 | `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
 
@@ -66,6 +67,14 @@ Meetup pin + claim chat (`meetup_location`, hide-until-approved, `claim_messages
 npx supabase db push
 # or (meetup migration only; inventory migrations must already be on hosted):
 SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-meetup-claim-chat-migration.mjs
+```
+
+Landing live sections (`landing_catalog_preview`, `landing_depots`; needs `community_totals` already present):
+
+```bash
+npx supabase db push
+# or:
+SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-landing-live-sections-migration.mjs
 ```
 
 If the web app errors with `column devices.image_url does not exist`, the real-app migration is not on hosted yet. Apply with:
