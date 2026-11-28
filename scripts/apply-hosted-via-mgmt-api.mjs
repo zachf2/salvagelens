@@ -77,6 +77,10 @@ const migCommunityTotals = readFileSync(
   join(ROOT, 'supabase/migrations/20261127202000_community_totals.sql'),
   'utf8',
 );
+const migUnlist = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127203000_unlist_device.sql'),
+  'utf8',
+);
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
 const migResult = await runSql('migration_init', migInit);
@@ -110,6 +114,9 @@ const communityTotalsResult = await runSql(
 );
 if (!communityTotalsResult.ok) process.exit(1);
 
+const unlistResult = await runSql('migration_unlist_device', migUnlist);
+if (!unlistResult.ok) process.exit(1);
+
 // Best-effort: mark migrations applied so future db push skips them
 await runSql(
   'record_migration',
@@ -125,7 +132,8 @@ begin
         ('20261127195900'),
         ('20261127200000'),
         ('20261127201000'),
-        ('20261127202000')
+        ('20261127202000'),
+        ('20261127203000')
       on conflict do nothing;
     exception when others then
       begin
@@ -136,7 +144,8 @@ begin
           ('20261127195900', 'device_claim_status_enums'),
           ('20261127200000', 'inventory_claim_approve'),
           ('20261127201000', 'claims_rls_no_recursion'),
-          ('20261127202000', 'community_totals')
+          ('20261127202000', 'community_totals'),
+          ('20261127203000', 'unlist_device')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;

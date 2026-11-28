@@ -53,6 +53,7 @@ const steps = [
   ['inventory_claim_approve', '20261127200000', 'inventory_claim_approve'],
   ['claims_rls_no_recursion', '20261127201000', 'claims_rls_no_recursion'],
   ['community_totals', '20261127202000', 'community_totals'],
+  ['unlist_device', '20261127203000', 'unlist_device'],
 ];
 
 for (const [file, version, name] of steps) {
@@ -73,7 +74,8 @@ begin
         ('20261127195900', 'device_claim_status_enums'),
         ('20261127200000', 'inventory_claim_approve'),
         ('20261127201000', 'claims_rls_no_recursion'),
-        ('20261127202000', 'community_totals')
+        ('20261127202000', 'community_totals'),
+        ('20261127203000', 'unlist_device')
       on conflict do nothing;
     exception when others then
       raise notice 'could not record migration version: %', sqlerrm;
