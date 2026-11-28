@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141417" />
+    <title>Offline · SalvageLens</title>
+    <style>
+      :root {
+        color-scheme: dark light;
+        --bg: #fafafa;
+        --fg: #1a1a1f;
+        --muted: #6b6b76;
+        --accent: #5b21b6;
+        --border: #e4e4e9;
+        --surface: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141417;
+          --fg: #fafafa;
+          --muted: #a1a1aa;
+          --accent: #8b5cf6;
+          --border: #2a2a30;
+          --surface: #1c1c22;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      main {
+        width: min(28rem, 100%);
+        padding: 1.5rem;
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        background: var(--surface);
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0.75rem 0 0;
+        color: var(--muted);
+        line-height: 1.45;
+        font-size: 0.95rem;
+      }
+      button {
+        margin-top: 1.25rem;
+        appearance: none;
+        border: 0;
+        border-radius: 0.65rem;
+        padding: 0.65rem 1rem;
+        font: inherit;
+        font-weight: 600;
+        color: #fff;
+        background: var(--accent);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>You’re offline</h1>
+      <p>
+        SalvageLens needs a connection for catalog, claims, and scans. Reconnect,
+        then try again.
+      </p>
+      <button type="button" onclick="location.reload()">Retry</button>
+    </main>
+  </body>
+</html>

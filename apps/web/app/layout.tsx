@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
 import { AppToastProvider } from '@/components/notifications/app-toast-provider';
+import { RegisterServiceWorker } from '@/components/pwa/register-service-worker';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 
 import './globals.css';
@@ -28,10 +29,20 @@ export const metadata: Metadata = {
     'Scan e-waste in Greater Sudbury. Salvage parts. Divert landfill.',
   applicationName: 'SalvageLens',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black',
     title: 'SalvageLens',
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
   },
 };
 
@@ -58,6 +69,7 @@ export default function RootLayout({
           {themeScript}
         </Script>
         <ThemeProvider>
+          <RegisterServiceWorker />
           <AppToastProvider>
             <AppShell>{children}</AppShell>
           </AppToastProvider>

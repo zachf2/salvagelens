@@ -15,7 +15,12 @@ function safeNext(value: string | null): string {
 }
 
 function isPublicPath(pathname: string): boolean {
-  if (pathname === '/' || pathname === '/manifest.webmanifest') {
+  if (
+    pathname === '/'
+    || pathname === '/manifest.webmanifest'
+    || pathname === '/offline.html'
+    || pathname === '/sw.js'
+  ) {
     return true;
   }
   return (
