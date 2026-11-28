@@ -159,5 +159,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     );
   }
 
+  // Signed-in home (incl. installed PWA start_url "/") → Catalog.
+  // Signed-out users still get the marketing landing.
+  if (user && request.nextUrl.pathname === '/') {
+    return withSessionCookies(
+      supabaseResponse,
+      NextResponse.redirect(new URL('/catalog', request.url)),
+    );
+  }
+
   return supabaseResponse;
 }

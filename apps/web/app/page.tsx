@@ -62,24 +62,36 @@ export default function HomePage(): ReactNode {
     let active = true;
 
     void supabase.auth.getSession().then(({ data }) => {
-      if (active) {
-        setSignedIn(Boolean(data.session));
+      if (!active) {
+        return;
       }
+      if (data.session) {
+        // Belt-and-suspenders with middleware: signed-in home → Catalog
+        // (covers client navigations / installed PWA start_url "/").
+        router.replace('/catalog');
+        return;
+      }
+      setSignedIn(false);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setSignedIn(Boolean(session));
+      if (!active) {
+        return;
       }
+      if (session) {
+        router.replace('/catalog');
+        return;
+      }
+      setSignedIn(false);
     });
 
     return () => {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [router]);
 
   const label = signedIn ? 'Go to Dashboard' : null;
   const destination = signedIn ? '/catalog' : '/login';
