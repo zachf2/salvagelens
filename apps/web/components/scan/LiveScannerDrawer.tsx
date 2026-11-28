@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccessToken } from '@/lib/session';
 import { useScannerStore } from '@/stores/scanner-store';
 
-const MAX_FRAMES = 4;
+/** Keep in sync with Nest vision frame cap (Gemini latency). */
+const MAX_FRAMES = 2;
 
 const ANALYZE_STEPS = [
   'Sending frames…',
@@ -145,7 +146,7 @@ export function LiveScannerDrawer() {
     }
     ctx.drawImage(video, 0, 0);
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85),
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.72),
     );
     if (!blob) {
       setError('Could not encode frame.');

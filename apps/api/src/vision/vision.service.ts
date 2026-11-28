@@ -32,6 +32,15 @@ const InsertedDeviceSchema = z.object({
 const VISION_MODEL_ID = 'gemini-3.8-flash' as const;
 
 /**
+ * Gemini 3.8 Flash still spends thinking tokens even at `low`. Multi-frame
+ * payloads regularly exceeded the old 90s AbortSignal and surfaced as
+ * "operation aborted due to timeout". Cap frames + allow up to 3 minutes
+ * (under Railway's ~5 min idle HTTP cutoff).
+ */
+const VISION_MAX_MODEL_FRAMES = 2;
+const VISION_TIMEOUT_MS = 180_000;
+
+/**
  * Schema for generateObject. Looser than DeviceScanSchema so
  * unsupported JSON-Schema constraints (e.g. format:uri on ifixit_guide_url)
  * do not reject the request; we normalize + re-parse after.
@@ -56,8 +65,10 @@ function classifyVisionError(err: unknown): {
   const lower = message.toLowerCase();
 
   if (
-    err instanceof Error &&
-    (err.name === 'TimeoutError' || err.name === 'AbortError')
+    (err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError')) ||
+    lower.includes('aborted due to timeout') ||
+    lower.includes('the operation was aborted')
   ) {
     return { reason: 'timeout', detail };
   }
@@ -181,7 +192,17 @@ export class VisionService {
     });
     const google = createGoogleGenerativeAI({ apiKey });
 
-    const imageParts = request.frames_base64.map((data) => ({
+    const framesForModel = request.frames_base64.slice(
+      0,
+      VISION_MAX_MODEL_FRAMES,
+    );
+    if (request.frames_base64.length > VISION_MAX_MODEL_FRAMES) {
+      this.logger.log(
+        `Vision using first ${VISION_MAX_MODEL_FRAMES}/${request.frames_base64.length} frames for Gemini`,
+      );
+    }
+
+    const imageParts = framesForModel.map((data) => ({
       type: 'image' as const,
       image: stripDataUrlPrefix(data),
       mediaType: request.mime_type,
@@ -196,7 +217,7 @@ export class VisionService {
       const result = (await generateObject({
         model: google(VISION_MODEL_ID),
         schema: VisionGenerationSchema,
-        abortSignal: AbortSignal.timeout(90_000),
+        abortSignal: AbortSignal.timeout(VISION_TIMEOUT_MS),
         providerOptions: {
           google: {
             structuredOutputs: false,
