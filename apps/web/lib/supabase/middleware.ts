@@ -7,7 +7,8 @@ function safeNext(value: string | null): string {
     value.startsWith('/') &&
     !value.startsWith('//') &&
     !value.startsWith('/login') &&
-    !value.startsWith('/auth')
+    !value.startsWith('/auth') &&
+    !value.startsWith('/forgot-password')
   ) {
     return value;
   }
@@ -26,6 +27,10 @@ function isPublicPath(pathname: string): boolean {
   return (
     pathname === '/login' ||
     pathname.startsWith('/login/') ||
+    pathname === '/forgot-password' ||
+    pathname.startsWith('/forgot-password/') ||
+    pathname === '/reset-password' ||
+    pathname.startsWith('/reset-password/') ||
     pathname === '/auth' ||
     pathname.startsWith('/auth/') ||
     pathname === '/dev/sign-in' ||
