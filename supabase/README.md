@@ -18,6 +18,7 @@ real municipal / known Sudbury disposal sites.
 | `migrations/20261127200000_inventory_claim_approve.sql` | Inventory-first listing + claim approve/reject RPCs / RLS |
 | `migrations/20261127201000_claims_rls_no_recursion.sql` | Claims owner select via `viewer_owns_device` (breaks devices↔claims RLS recursion) |
 | `migrations/20261127202000_community_totals.sql` | Public `community_totals()` for landing stats |
+| `migrations/20261127203000_unlist_device.sql` | Owner unlist: `AVAILABLE` → `UNLISTED` (back to inventory, not delete) |
 | `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
 
