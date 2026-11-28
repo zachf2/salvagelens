@@ -1,17 +1,14 @@
 'use client';
 
-import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Button, Chip } from '@heroui/react';
-import type {
-  DevicePublishRequest,
-  SalvageablePart,
-} from '@salvagelens/shared';
+import type { DevicePublishRequest, DeviceScan } from '@salvagelens/shared';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
+import { DeviceDetails } from '@/components/devices/device-details';
 import { MeetupReveal } from '@/components/meetup/MeetupReveal';
 import { HazardLockoutBanner } from '@/components/scan/HazardLockoutBanner';
 import { TrustPanel } from '@/components/trust/TrustPanel';
@@ -24,6 +21,7 @@ import { deviceTitle } from '@/lib/devices';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
 import { useDeviceScan } from '@/lib/use-device-scan';
+import { useScannerStore } from '@/stores/scanner-store';
 
 const MeetupPinPicker = dynamic(
   () =>
@@ -45,10 +43,13 @@ export default function DeviceDetailPage() {
   const [routeBusy, setRouteBusy] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [unlistBusy, setUnlistBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [listedLocally, setListedLocally] = useState(false);
   const [unlistedLocally, setUnlistedLocally] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
+  const [savedScan, setSavedScan] = useState<DeviceScan | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -57,6 +58,11 @@ export default function DeviceDetailPage() {
       setViewerReady(true);
     });
   }, []);
+
+  useEffect(() => {
+    setSavedScan(null);
+    setConfirmDelete(false);
+  }, [deviceId]);
 
   const isOwner = Boolean(
     (device?.donor_id && viewerId && device.donor_id === viewerId) ||
@@ -107,6 +113,7 @@ export default function DeviceDetailPage() {
     );
   }
 
+  const loadedDevice = device;
   const isLockout = scan.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT';
   const isUnlisted = status === 'UNLISTED';
   const isAvailable = status === 'AVAILABLE';
@@ -161,12 +168,42 @@ export default function DeviceDetailPage() {
     }
   }
 
+  async function onDelete(id: string) {
+    setDeleteBusy(true);
+    setActionError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('withdraw_device', {
+      p_device_id: id,
+    });
+    setDeleteBusy(false);
+    if (rpcError) {
+      setActionError(rpcError.message);
+      return;
+    }
+    router.push('/inventory');
+  }
+
+  function onContentSaved(next: DeviceScan) {
+    const last = useScannerStore.getState().lastResult;
+    if (last?.device_id === loadedDevice.id) {
+      useScannerStore.getState().setLastResult({
+        ...last,
+        ...next,
+        device_id: loadedDevice.id,
+      });
+    }
+    setSavedScan(next);
+  }
+
+  const viewScan = savedScan ?? scan;
+  const canDelete = isOwner && (isUnlisted || isAvailable);
+
   return (
     <section className="space-y-5">
       {isLockout && lockoutOpen ? (
         <HazardLockoutBanner
-          brand={scan.brand}
-          model={scan.model}
+          brand={viewScan.brand}
+          model={viewScan.model}
           deviceId={device.id}
           onAcknowledge={() => setLockoutOpen(false)}
         />
@@ -182,25 +219,29 @@ export default function DeviceDetailPage() {
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <HazardChip tier={scan.hazard_tier} />
+          <HazardChip tier={viewScan.hazard_tier} />
           <Chip size="sm" variant="secondary">
             {isUnlisted ? 'In inventory' : status}
           </Chip>
         </div>
-        <h1 className="text-2xl font-semibold tracking-tight break-words text-foreground sm:text-3xl">
-          {scan.brand} {scan.model}
-        </h1>
         <p className="text-sm text-muted">
           Owner: <span className="font-medium text-foreground">{device.owner_name}</span>
           {device.owner_role ? ` · ${device.owner_role}` : ''}
         </p>
       </div>
 
+      <DeviceDetails
+        deviceId={device.id}
+        scan={viewScan}
+        isOwner={isOwner}
+        onSaved={onContentSaved}
+      />
+
       <TrustPanel
         ownerName={device.owner_name}
         ownerRole={device.owner_role}
         scannedAt={device.created_at}
-        hazardTier={scan.hazard_tier}
+        hazardTier={viewScan.hazard_tier}
         deviceId={device.id}
         canReport={!isOwner}
         reportReady={viewerReady}
@@ -209,91 +250,6 @@ export default function DeviceDetailPage() {
       {!isUnlisted && viewerReady ? (
         <MeetupReveal deviceId={device.id} />
       ) : null}
-
-      <section className="space-y-3" aria-labelledby="key-figures">
-        <h2 id="key-figures" className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-          Key figures
-        </h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Panel className="p-4">
-            <p className="text-xs text-muted">Weight</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-              {scan.estimated_weight_kg.toFixed(1)}
-              <span className="ml-1 text-sm font-medium text-muted">kg</span>
-            </p>
-          </Panel>
-          <Panel className="p-4">
-            <p className="text-xs text-muted">Estimated value</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-              ${scan.estimated_total_value_usd.toFixed(2)}
-            </p>
-          </Panel>
-        </div>
-      </section>
-
-      <section className="space-y-3" aria-labelledby="salvageable-parts">
-        <h2
-          id="salvageable-parts"
-          className="text-sm font-semibold uppercase tracking-[0.12em] text-muted"
-        >
-          Salvageable parts
-        </h2>
-        {scan.salvageable_parts.length === 0 ? (
-          <p className="text-sm text-muted">No DIY-safe parts listed.</p>
-        ) : (
-          <ul className="space-y-3">
-            {scan.salvageable_parts.map((part: SalvageablePart) => (
-              <li
-                key={`${part.kind}-${part.label}`}
-                className="grid grid-cols-[minmax(0,1fr)_minmax(8.5rem,11rem)] items-stretch gap-3"
-              >
-                <Panel className="flex min-w-0 items-center gap-3 p-4">
-                  <Chip size="sm" variant="secondary" className="shrink-0">
-                    {part.kind}
-                  </Chip>
-                  <p className="min-w-0 text-sm font-medium text-foreground">{part.label}</p>
-                </Panel>
-                <Panel className="p-4">
-                  <p className="text-xs text-muted">Estimated value</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-                    ${part.estimated_value_usd.toFixed(2)}
-                  </p>
-                </Panel>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {isLockout ? (
-        <Panel className="space-y-3 p-5">
-          <HazardChip tier={scan.hazard_tier} />
-          <p className="text-sm text-muted">
-            Teardown steps are withheld for this device. Use depot routing instead.
-          </p>
-        </Panel>
-      ) : scan.teardown_steps.length === 0 ? (
-        <p className="text-sm text-muted">No teardown steps returned.</p>
-      ) : (
-        <Panel className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-              Teardown steps
-            </h2>
-            <p className="mt-2 text-sm text-muted">
-              {scan.teardown_steps.length}{' '}
-              {scan.teardown_steps.length === 1 ? 'step' : 'steps'}
-            </p>
-          </div>
-          <Link
-            href={`/devices/${device.id}/steps`}
-            className="inline-flex items-center gap-2 text-sm font-medium text-accent"
-          >
-            View steps
-            <ArrowRightIcon className="h-4 w-4" aria-hidden />
-          </Link>
-        </Panel>
-      )}
 
       {isLockout || isUnlisted || (isAvailable && viewerReady) ? (
         <Panel className="flex flex-wrap items-center gap-3 p-5">
@@ -332,6 +288,31 @@ export default function DeviceDetailPage() {
             <p className="text-sm text-muted">
               This device is not listed in the public catalog.
             </p>
+          ) : null}
+          {canDelete && confirmDelete ? (
+            <>
+              <p className="w-full text-sm text-foreground">
+                Delete this device? This cannot be undone.
+              </p>
+              <Button
+                variant="danger"
+                isPending={deleteBusy}
+                onPress={() => void onDelete(device.id)}
+              >
+                Delete
+              </Button>
+              <Button
+                variant="ghost"
+                isDisabled={deleteBusy}
+                onPress={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : canDelete ? (
+            <Button variant="secondary" onPress={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
           ) : null}
           {actionError ? (
             <p className="w-full text-sm text-danger" role="alert">

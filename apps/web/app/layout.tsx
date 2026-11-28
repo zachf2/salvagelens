@@ -4,6 +4,7 @@ import Script from 'next/script';
 import type { ReactNode } from 'react';
 
 import { AppShell } from '@/components/layout/app-shell';
+import { AppToastProvider } from '@/components/notifications/app-toast-provider';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 
 import './globals.css';
@@ -57,7 +58,9 @@ export default function RootLayout({
           {themeScript}
         </Script>
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <AppToastProvider>
+            <AppShell>{children}</AppShell>
+          </AppToastProvider>
         </ThemeProvider>
       </body>
     </html>

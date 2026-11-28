@@ -25,6 +25,11 @@ import { HAZARD_LABEL } from '@/lib/hazard';
 import { useOnlineStatus } from '@/lib/network';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
+import {
+  notifyDeviceListed,
+  notifyDeviceUnlisted,
+  notifyDropoffComplete,
+} from '@/lib/toasts';
 
 const MeetupPinPicker = dynamic(
   () =>
@@ -116,21 +121,6 @@ export function MyInventory() {
     };
   }, []);
 
-  async function withdraw(deviceId: string) {
-    setBusyId(deviceId);
-    setError(null);
-    const supabase = createClient();
-    const { error: rpcError } = await supabase.rpc('withdraw_device', {
-      p_device_id: deviceId,
-    });
-    setBusyId(null);
-    if (rpcError) {
-      setError(rpcError.message);
-      return;
-    }
-    setDevices((prev) => prev.filter((d) => d.id !== deviceId));
-  }
-
   async function unlist(deviceId: string) {
     setBusyId(deviceId);
     setError(null);
@@ -148,6 +138,7 @@ export function MyInventory() {
         d.id === deviceId ? { ...d, status: 'UNLISTED' as const } : d,
       ),
     );
+    notifyDeviceUnlisted();
   }
 
   async function publish(deviceId: string, body: DevicePublishRequest) {
@@ -172,6 +163,7 @@ export function MyInventory() {
         ),
       );
       setPublishTarget(null);
+      notifyDeviceListed();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Publish failed');
     } finally {
@@ -192,6 +184,7 @@ export function MyInventory() {
       return;
     }
     setDevices((prev) => prev.filter((d) => d.id !== deviceId));
+    notifyDropoffComplete();
   }
 
   const lockouts = devices.filter((d) => d.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT');
@@ -267,16 +260,6 @@ export function MyInventory() {
                         Mark dropped off
                       </Button>
                     )}
-                    {device.status === 'UNLISTED' ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isPending={busyId === device.id}
-                        onPress={() => void withdraw(device.id)}
-                      >
-                        Withdraw
-                      </Button>
-                    ) : null}
                   </div>
                 </Panel>
               </li>
@@ -319,42 +302,22 @@ export function MyInventory() {
                   </Link>
                   <div className="mt-auto flex flex-wrap gap-2 pt-2">
                     {device.status === 'UNLISTED' ? (
-                      <>
-                        <Button
-                          size="sm"
-                          isPending={busyId === device.id}
-                          onPress={() => setPublishTarget(device)}
-                        >
-                          List in catalog
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          isPending={busyId === device.id}
-                          onPress={() => void withdraw(device.id)}
-                        >
-                          Withdraw
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        isPending={busyId === device.id}
+                        onPress={() => setPublishTarget(device)}
+                      >
+                        List in catalog
+                      </Button>
                     ) : null}
                     {device.status === 'AVAILABLE' ? (
-                      <>
-                        <Button
-                          size="sm"
-                          isPending={busyId === device.id}
-                          onPress={() => void unlist(device.id)}
-                        >
-                          Unlist
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          isPending={busyId === device.id}
-                          onPress={() => void withdraw(device.id)}
-                        >
-                          Withdraw
-                        </Button>
-                      </>
+                      <Button
+                        size="sm"
+                        isPending={busyId === device.id}
+                        onPress={() => void unlist(device.id)}
+                      >
+                        Unlist
+                      </Button>
                     ) : null}
                   </div>
                 </Panel>

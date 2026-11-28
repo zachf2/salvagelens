@@ -17,6 +17,7 @@ import { resolveDeviceImage } from '@/lib/device-images';
 import { useOnlineStatus } from '@/lib/network';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
+import { notifyHandoffComplete } from '@/lib/toasts';
 import { useClaimStore } from '@/stores/claim-store';
 
 const ClaimListRowSchema = z.object({
@@ -244,6 +245,7 @@ export function MyClaims() {
       setPinOpen(false);
       setPin('');
       setActiveClaimId(null);
+      notifyHandoffComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Handoff failed');
     } finally {
