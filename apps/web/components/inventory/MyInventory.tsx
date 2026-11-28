@@ -118,6 +118,25 @@ export function MyInventory() {
     setDevices((prev) => prev.filter((d) => d.id !== deviceId));
   }
 
+  async function unlist(deviceId: string) {
+    setBusyId(deviceId);
+    setError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('unlist_device', {
+      p_device_id: deviceId,
+    });
+    setBusyId(null);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    setDevices((prev) =>
+      prev.map((d) =>
+        d.id === deviceId ? { ...d, status: 'UNLISTED' as const } : d,
+      ),
+    );
+  }
+
   async function publish(deviceId: string) {
     setBusyId(deviceId);
     setError(null);
@@ -298,14 +317,23 @@ export function MyInventory() {
                       </>
                     ) : null}
                     {device.status === 'AVAILABLE' ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isPending={busyId === device.id}
-                        onPress={() => void withdraw(device.id)}
-                      >
-                        Withdraw
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          isPending={busyId === device.id}
+                          onPress={() => void unlist(device.id)}
+                        >
+                          Unlist
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isPending={busyId === device.id}
+                          onPress={() => void withdraw(device.id)}
+                        >
+                          Withdraw
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </Panel>

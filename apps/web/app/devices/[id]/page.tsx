@@ -31,8 +31,10 @@ export default function DeviceDetailPage() {
   const [viewerReady, setViewerReady] = useState(false);
   const [routeBusy, setRouteBusy] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
+  const [unlistBusy, setUnlistBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [listedLocally, setListedLocally] = useState(false);
+  const [unlistedLocally, setUnlistedLocally] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -46,8 +48,9 @@ export default function DeviceDetailPage() {
     (device?.donor_id && viewerId && device.donor_id === viewerId) ||
       (fromScanHandoff && viewerId),
   );
-  const status =
-    listedLocally && device?.status === 'UNLISTED'
+  const status = unlistedLocally
+    ? 'UNLISTED'
+    : listedLocally && device?.status === 'UNLISTED'
       ? 'AVAILABLE'
       : device?.status;
   const backHref =
@@ -109,6 +112,22 @@ export default function DeviceDetailPage() {
     router.push(`/depots?from=lockout&device=${encodeURIComponent(id)}`);
   }
 
+  async function onUnlist(id: string) {
+    setUnlistBusy(true);
+    setActionError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc('unlist_device', {
+      p_device_id: id,
+    });
+    setUnlistBusy(false);
+    if (rpcError) {
+      setActionError(rpcError.message);
+      return;
+    }
+    setListedLocally(false);
+    setUnlistedLocally(true);
+  }
+
   async function onPublish(id: string) {
     setPublishBusy(true);
     setActionError(null);
@@ -118,6 +137,7 @@ export default function DeviceDetailPage() {
         throw new Error('Sign in required');
       }
       await publishDevice(token, id);
+      setUnlistedLocally(false);
       setListedLocally(true);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Publish failed');
@@ -283,9 +303,15 @@ export default function DeviceDetailPage() {
           ) : isAvailable && !isOwner ? (
             <ClaimButton deviceId={device.id} donorId={device.donor_id} />
           ) : isAvailable && isOwner ? (
-            <p className="text-sm text-muted">
-              Listed in the catalog. Claim requests appear under Claims.
-            </p>
+            <>
+              <Button isPending={unlistBusy} onPress={() => void onUnlist(device.id)}>
+                Unlist
+              </Button>
+              <p className="text-sm text-muted">
+                Listed in the catalog. Unlist to return it to your inventory.
+                Claim requests appear under Claims.
+              </p>
+            </>
           ) : isUnlisted && !isOwner ? (
             <p className="text-sm text-muted">
               This device is not listed in the public catalog.
