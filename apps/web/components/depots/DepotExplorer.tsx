@@ -9,6 +9,7 @@ import { normalizeDepot, type DepotRow } from '@/lib/devices';
 import type { LatLng } from '@/lib/geo';
 import { cn } from '@/lib/cn';
 import { createClient } from '@/lib/supabase/client';
+import { notifyDepotRouted } from '@/lib/toasts';
 
 import 'leaflet/dist/leaflet.css';
 
@@ -172,6 +173,7 @@ export function DepotExplorer() {
         });
         if (!cancelled && !rpcError) {
           setRouted(true);
+          notifyDepotRouted();
         }
       } else if (data?.status === 'DROPOFF_ROUTED') {
         setRouted(true);

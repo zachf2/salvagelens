@@ -25,6 +25,11 @@ import { HAZARD_LABEL } from '@/lib/hazard';
 import { useOnlineStatus } from '@/lib/network';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
+import {
+  notifyDeviceListed,
+  notifyDeviceUnlisted,
+  notifyDropoffComplete,
+} from '@/lib/toasts';
 
 const MeetupPinPicker = dynamic(
   () =>
@@ -148,6 +153,7 @@ export function MyInventory() {
         d.id === deviceId ? { ...d, status: 'UNLISTED' as const } : d,
       ),
     );
+    notifyDeviceUnlisted();
   }
 
   async function publish(deviceId: string, body: DevicePublishRequest) {
@@ -172,6 +178,7 @@ export function MyInventory() {
         ),
       );
       setPublishTarget(null);
+      notifyDeviceListed();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Publish failed');
     } finally {
@@ -192,6 +199,7 @@ export function MyInventory() {
       return;
     }
     setDevices((prev) => prev.filter((d) => d.id !== deviceId));
+    notifyDropoffComplete();
   }
 
   const lockouts = devices.filter((d) => d.hazard_tier === 'HIGH_VOLTAGE_LOCKOUT');

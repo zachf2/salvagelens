@@ -7,6 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { postClaim } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
+import { notifyClaimRequested } from '@/lib/toasts';
 
 type ClaimButtonProps = {
   deviceId: string;
@@ -43,6 +44,7 @@ export function ClaimButton({
       await postClaim(token, { device_id: deviceId });
       setRequested(true);
       setOpen(true);
+      notifyClaimRequested();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Claim request failed');
     } finally {

@@ -2,10 +2,9 @@
 
 import { Button, Surface } from '@heroui/react';
 import { VisionScanRequestSchema } from '@salvagelens/shared';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { postVisionScan } from '@/lib/api';
 import { getAccessToken } from '@/lib/session';
 import { useScannerStore } from '@/stores/scanner-store';
 
@@ -30,9 +29,11 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 export function LiveScannerDrawer() {
   const router = useRouter();
+  const pathname = usePathname();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const analyzeStartedAt = useRef<number | null>(null);
+  const mountedRef = useRef(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -41,9 +42,16 @@ export function LiveScannerDrawer() {
 
   const frames = useScannerStore((s) => s.frames);
   const uploading = useScannerStore((s) => s.uploading);
+  const scanError = useScannerStore((s) => s.scanError);
   const setFrames = useScannerStore((s) => s.setFrames);
-  const setUploading = useScannerStore((s) => s.setUploading);
-  const setLastResult = useScannerStore((s) => s.setLastResult);
+  const startScan = useScannerStore((s) => s.startScan);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const stopCamera = useCallback(() => {
     for (const track of streamRef.current?.getTracks() ?? []) {
@@ -189,19 +197,17 @@ export function LiveScannerDrawer() {
       mime_type: 'image/jpeg',
     });
 
-    setUploading(true);
-    try {
-      const result = await postVisionScan(token, body);
-      setLastResult(result);
-      setFrames([]);
-      stopCamera();
-      router.push(`/devices/${result.device_id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Scan failed');
-    } finally {
-      setUploading(false);
+    // Store owns the request so leaving /scan is safe; toast fires on complete.
+    const result = await startScan(token, body);
+    if (!result) {
+      return;
     }
-  }, [frames, router, setFrames, setLastResult, setUploading, stopCamera]);
+    stopCamera();
+    // Auto-open the new device only if the user is still on the scan page.
+    if (mountedRef.current && pathname === '/scan') {
+      router.push(`/devices/${result.device_id}`);
+    }
+  }, [frames, pathname, router, startScan, stopCamera]);
 
   const statusLabel = ANALYZE_STEPS[statusIndex] ?? ANALYZE_STEPS[0];
 
@@ -235,12 +241,19 @@ export function LiveScannerDrawer() {
               {statusLabel}
             </p>
             <p className="text-sm text-muted">
-              Vision can take a bit. Your listing is saved as soon as analysis
-              finishes — keep this screen open.
+              Vision can take a bit. You can leave this page — we will toast
+              when the device is ready.
             </p>
             <p className="text-sm tabular-nums text-foreground">
               {elapsedSec}s elapsed
             </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => router.push('/inventory')}
+            >
+              Leave scan
+            </Button>
           </Surface>
         </div>
       ) : null}
@@ -264,7 +277,6 @@ export function LiveScannerDrawer() {
                 variant="ghost"
                 size="sm"
                 onPress={() => setDrawerOpen(false)}
-                isDisabled={uploading}
               >
                 Hide
               </Button>
@@ -311,18 +323,16 @@ export function LiveScannerDrawer() {
               {uploading ? 'Analyzing…' : 'Analyze salvage'}
             </Button>
 
-            {error ? (
+            {error || scanError ? (
               <p className="text-sm text-danger" role="alert">
-                {error}
+                {error ?? scanError}
               </p>
             ) : null}
           </Surface>
         </div>
       ) : (
         <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2">
-          <Button onPress={() => setDrawerOpen(true)} isDisabled={uploading}>
-            Show controls
-          </Button>
+          <Button onPress={() => setDrawerOpen(true)}>Show controls</Button>
         </div>
       )}
     </div>
