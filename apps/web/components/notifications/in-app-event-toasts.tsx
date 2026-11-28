@@ -42,6 +42,7 @@ export function InAppEventToasts() {
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
+    let generation = 0;
     let channel: ReturnType<typeof supabase.channel> | null = null;
 
     function remember(key: string): boolean {
@@ -59,14 +60,35 @@ export function InAppEventToasts() {
     }
 
     async function setup() {
+      const gen = ++generation;
       const { data: sessionData } = await supabase.auth.getSession();
       const uid = sessionData.session?.user.id;
-      if (!uid || cancelled) {
+      if (!uid || cancelled || gen !== generation) {
         return;
       }
 
-      channel = supabase
-        .channel(`in-app-toasts-${uid}`)
+      const previous = channel;
+      channel = null;
+      if (previous) {
+        await supabase.removeChannel(previous);
+      }
+      const stale = supabase
+        .getChannels()
+        .filter((ch) =>
+          ch.topic.startsWith(`realtime:in-app-toasts-${uid}`),
+        );
+      if (stale.length > 0) {
+        await Promise.all(stale.map((ch) => supabase.removeChannel(ch)));
+      }
+      if (cancelled || gen !== generation) {
+        return;
+      }
+
+      // The browser client reuses a channel by topic. A second setup (auth
+      // event, Strict Mode, or refresh) must not call `.on()` on one that
+      // already subscribed.
+      const next = supabase
+        .channel(`in-app-toasts-${uid}-${gen}`)
         .on(
           'postgres_changes',
           {
@@ -197,6 +219,12 @@ export function InAppEventToasts() {
           },
         )
         .subscribe();
+
+      if (cancelled || gen !== generation) {
+        await supabase.removeChannel(next);
+        return;
+      }
+      channel = next;
     }
 
     void setup();
@@ -206,18 +234,16 @@ export function InAppEventToasts() {
       if (event === 'INITIAL_SESSION') {
         return;
       }
-      if (channel) {
-        void supabase.removeChannel(channel);
-        channel = null;
-      }
       void setup();
     });
 
     return () => {
       cancelled = true;
+      generation += 1;
       authListener.subscription.unsubscribe();
       if (channel) {
         void supabase.removeChannel(channel);
+        channel = null;
       }
     };
   }, []);

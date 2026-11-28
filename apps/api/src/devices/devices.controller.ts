@@ -1,7 +1,10 @@
 import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import {
+  DeviceContentUpdateSchema,
   DevicePublishRequestSchema,
+  type DeviceContentUpdate,
   type DevicePublishRequest,
+  type DeviceScan,
 } from '@salvagelens/shared';
 import { z } from 'zod';
 
@@ -24,5 +27,15 @@ export class DevicesController {
     body: DevicePublishRequest,
   ): Promise<{ ok: true; device_id: string }> {
     return this.devicesService.publish(user, id, body);
+  }
+
+  @Post(':id/content')
+  async updateContent(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ZodValidationPipe(z.string().uuid())) id: string,
+    @Body(new ZodValidationPipe(DeviceContentUpdateSchema))
+    body: DeviceContentUpdate,
+  ): Promise<{ ok: true; scan: DeviceScan }> {
+    return this.devicesService.updateContent(user, id, body);
   }
 }

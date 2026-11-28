@@ -45,6 +45,10 @@ export {
   type DeviceMeetup,
 } from './meetup.js';
 export {
+  DeviceContentUpdateSchema,
+  type DeviceContentUpdate,
+} from './device-content.js';
+export {
   ClaimMessageCreateSchema,
   ClaimMessageSchema,
   moderateClaimMessage,

@@ -1,10 +1,13 @@
 import {
   ClaimDTOSchema,
+  DeviceScanSchema,
   PushSubscriptionSchema,
   VisionScanResponseSchema,
   type ClaimCreateRequest,
   type ClaimDTO,
+  type DeviceContentUpdate,
   type DevicePublishRequest,
+  type DeviceScan,
   type PushSubscription,
   type VisionScanRequest,
   type VisionScanResponse,
@@ -100,6 +103,19 @@ export async function completeClaim(
     `/api/v1/claims/${claimId}/complete`,
     { method: 'POST', body: JSON.stringify({ pin }) },
     z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
+export async function updateDeviceContent(
+  accessToken: string,
+  deviceId: string,
+  body: DeviceContentUpdate,
+): Promise<{ ok: true; scan: DeviceScan }> {
+  return apiFetch(
+    `/api/v1/devices/${deviceId}/content`,
+    { method: 'POST', body: JSON.stringify(body) },
+    z.object({ ok: z.literal(true), scan: DeviceScanSchema }),
     accessToken,
   );
 }
