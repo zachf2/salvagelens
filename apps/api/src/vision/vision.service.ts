@@ -32,13 +32,65 @@ const InsertedDeviceSchema = z.object({
 const VISION_MODEL_ID = 'gemini-3.8-flash' as const;
 
 /**
- * Schema sent to Gemini structured output. Looser than DeviceScanSchema so
+ * Schema for generateObject. Looser than DeviceScanSchema so
  * unsupported JSON-Schema constraints (e.g. format:uri on ifixit_guide_url)
  * do not reject the request; we normalize + re-parse after.
  */
 const VisionGenerationSchema = DeviceScanSchema.extend({
   ifixit_guide_url: z.string().nullable(),
 });
+
+const DATA_URL_PREFIX = /^data:image\/[a-z0-9.+-]+;base64,/i;
+
+function stripDataUrlPrefix(data: string): string {
+  return data.replace(DATA_URL_PREFIX, '');
+}
+
+function classifyVisionError(err: unknown): {
+  reason: string;
+  detail: string;
+} {
+  const message =
+    err instanceof Error ? err.message : typeof err === 'string' ? err : 'unknown';
+  const detail = message.slice(0, 280);
+  const lower = message.toLowerCase();
+
+  if (
+    err instanceof Error &&
+    (err.name === 'TimeoutError' || err.name === 'AbortError')
+  ) {
+    return { reason: 'timeout', detail };
+  }
+  if (
+    lower.includes('api key') ||
+    lower.includes('api_key') ||
+    lower.includes('unauthorized') ||
+    lower.includes('permission denied') ||
+    lower.includes('403') ||
+    lower.includes('401')
+  ) {
+    return { reason: 'auth', detail };
+  }
+  if (
+    lower.includes('not found') ||
+    lower.includes('404') ||
+    lower.includes('is not found') ||
+    (lower.includes('model') && lower.includes('does not exist'))
+  ) {
+    return { reason: 'model_not_found', detail };
+  }
+  if (
+    lower.includes('invalid argument') ||
+    lower.includes('invalid_argument') ||
+    lower.includes('schema')
+  ) {
+    return { reason: 'invalid_argument', detail };
+  }
+  if (lower.includes('resource exhausted') || lower.includes('429') || lower.includes('quota')) {
+    return { reason: 'quota', detail };
+  }
+  return { reason: 'upstream', detail };
+}
 
 @Injectable()
 export class VisionService {
@@ -131,16 +183,15 @@ export class VisionService {
 
     const imageParts = request.frames_base64.map((data) => ({
       type: 'image' as const,
-      image: data,
+      image: stripDataUrlPrefix(data),
       mediaType: request.mime_type,
     }));
 
     try {
-      // gemini-3.8-flash defaults to medium thinking; that adds latency and
-      // needs an AI SDK that speaks Gemini 3 thinkingConfig. Keep thinking
-      // low for interactive scan UX; @ai-sdk/google must be >=2.0.96.
-      // Cast args: AI SDK 5 + Zod 3 hits TS2589 (excessively deep) on generateObject
-      // generics. Runtime output is still validated via DeviceScanSchema.parse.
+      // gemini-3.8-flash defaults to medium thinking; keep low for scan UX.
+      // structuredOutputs:false avoids Google rejecting Zod→JSON Schema
+      // features our DeviceScan shape may emit ("invalid argument").
+      // Cast args: AI SDK 5 + Zod 3 hits TS2589 on generateObject generics.
       type VisionGen = z.infer<typeof VisionGenerationSchema>;
       const result = (await generateObject({
         model: google(VISION_MODEL_ID),
@@ -148,6 +199,7 @@ export class VisionService {
         abortSignal: AbortSignal.timeout(90_000),
         providerOptions: {
           google: {
+            structuredOutputs: false,
             thinkingConfig: {
               thinkingLevel: 'low',
             },
@@ -161,11 +213,12 @@ export class VisionService {
                 type: 'text',
                 text: [
                   'Identify this e-waste device for salvage harvesting.',
-                  'Return structured fields only.',
+                  'Return a single JSON object matching the schema fields.',
                   'Set hazard_tier carefully: HIGH_VOLTAGE_LOCKOUT for CRT, microwave, UPS lead-acid, swollen LiPo, laser-printer fuser;',
                   'BATTERY_CAUTION for intact batteries; SAFE_LOW_VOLTAGE otherwise.',
                   'If HIGH_VOLTAGE_LOCKOUT, teardown_steps must be an empty array.',
                   'ifixit_guide_url may be null (prefer null over inventing a URL).',
+                  'salvageable_parts.kind must be one of MOTOR,BATTERY,DISPLAY,PSU,SENSOR,PCB,OTHER.',
                 ].join(' '),
               },
               ...imageParts,
@@ -186,15 +239,19 @@ export class VisionService {
         ifixit_guide_url: ifixit,
       });
     } catch (err) {
-      const detail =
-        err instanceof Error
-          ? `${err.name}: ${err.message}`
-          : 'unknown';
+      const { reason, detail } = classifyVisionError(err);
       this.logger.error(
-        `Gemini vision failed (model=${VISION_MODEL_ID}): ${detail}`,
+        `Gemini vision failed (model=${VISION_MODEL_ID}, reason=${reason}): ${detail}`,
       );
+      // Include reason/detail so the web UI / Network tab shows the real cause
+      // without needing Railway log access (no secrets in these strings).
       throw new HttpException(
-        'Vision model failed',
+        {
+          message: 'Vision model failed',
+          model: VISION_MODEL_ID,
+          reason,
+          detail,
+        },
         HttpStatus.BAD_GATEWAY,
       );
     }
