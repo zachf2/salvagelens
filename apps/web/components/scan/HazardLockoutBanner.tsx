@@ -28,7 +28,7 @@ export function HazardLockoutBanner({
 
   return (
     <div
-      className="anim-lockout fixed inset-0 z-[60] flex flex-col items-center justify-center bg-background/95 p-6 text-center"
+      className="anim-lockout fixed inset-0 z-[60] flex flex-col items-center justify-center bg-background/95 px-4 py-6 text-center pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="lockout-title"
@@ -47,12 +47,21 @@ export function HazardLockoutBanner({
         {brand} {model} contains hazardous energy that SalvageLens will not
         expose as DIY teardown. Route it to a certified e-waste depot.
       </p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Button size="lg" onPress={() => router.push(depotHref(deviceId))}>
+      <div className="mt-8 flex w-full max-w-sm flex-col items-stretch gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
+        <Button
+          size="lg"
+          className="min-h-12 w-full sm:w-auto"
+          onPress={() => router.push(depotHref(deviceId))}
+        >
           Find certified depots
         </Button>
         {onAcknowledge ? (
-          <Button variant="secondary" size="lg" onPress={onAcknowledge}>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="min-h-12 w-full sm:w-auto"
+            onPress={onAcknowledge}
+          >
             Acknowledge
           </Button>
         ) : null}

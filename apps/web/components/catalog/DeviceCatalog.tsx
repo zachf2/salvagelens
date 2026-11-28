@@ -197,6 +197,9 @@ export function DeviceCatalog() {
       map = L.map(container, {
         zoomControl: true,
         attributionControl: true,
+        // Keep touch pan/zoom usable inside scrollable catalog panels.
+        dragging: true,
+        tapTolerance: 18,
       }).setView(DEFAULT_CENTER, 12);
 
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -421,11 +424,12 @@ export function DeviceCatalog() {
       </div>
 
       {showingMap || filtered.length === 0 ? null : (
-        <Pagination className="shrink-0 flex-wrap items-center justify-between gap-3">
-          <Pagination.Summary>
-            Showing {pageStart + 1}–{pageStart + pageItems.length} of {filtered.length}
+        <Pagination className="shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <Pagination.Summary className="text-center text-sm sm:text-left">
+            Showing {pageStart + 1}–{pageStart + pageItems.length} of{' '}
+            {filtered.length}
           </Pagination.Summary>
-          <Pagination.Content>
+          <Pagination.Content className="flex flex-wrap justify-center gap-1 sm:justify-end">
             <Pagination.Item>
               <Pagination.Previous
                 aria-label="Previous page"

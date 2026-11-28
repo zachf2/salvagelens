@@ -25,7 +25,13 @@ export function Dialog({
   return (
     <Modal.Backdrop isOpen={open} onOpenChange={(next) => !next && onClose()}>
       <Modal.Container>
-        <Modal.Dialog className={cn('sm:max-w-md', animateClassName, className)}>
+        <Modal.Dialog
+          className={cn(
+            'max-h-[min(92dvh,40rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto sm:w-full',
+            animateClassName,
+            className,
+          )}
+        >
           <Modal.CloseTrigger />
           <Modal.Header>
             <Modal.Heading>{title}</Modal.Heading>

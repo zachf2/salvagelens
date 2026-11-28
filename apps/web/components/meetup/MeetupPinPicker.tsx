@@ -57,6 +57,8 @@ export function MeetupPinPicker({
       center: [start.lat, start.lng],
       zoom: 13,
       scrollWheelZoom: false,
+      dragging: true,
+      tapTolerance: 18,
     });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap',
@@ -102,14 +104,19 @@ export function MeetupPinPicker({
   }, [open]);
 
   return (
-    <Dialog open={open} onClose={onClose} title="Set meetup pin">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Set meetup pin"
+      className="sm:max-w-lg"
+    >
       <p className="text-sm text-muted">
         Tap the map or drag the pin where you will hand off the device. Required
         before listing in the catalog.
       </p>
       <div
         ref={mapNodeRef}
-        className="mt-4 h-56 w-full overflow-hidden rounded-lg border border-border"
+        className="meetup-map mt-4 h-[min(18rem,42dvh)] w-full overflow-hidden rounded-lg border border-border touch-manipulation"
       />
       <TextField
         className="mt-4 w-full"
@@ -135,16 +142,22 @@ export function MeetupPinPicker({
         </Checkbox.Content>
       </Checkbox>
       {pin ? (
-        <p className="mt-2 text-xs text-muted tabular-nums">
+        <p className="mt-2 text-xs text-muted tabular-nums break-all">
           {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
           {hideUntilApproved ? ' · catalog shows nearby area only' : ''}
         </p>
       ) : null}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="secondary" onPress={onClose} isDisabled={busy}>
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button
+          variant="secondary"
+          className="min-h-11 w-full sm:w-auto"
+          onPress={onClose}
+          isDisabled={busy}
+        >
           Cancel
         </Button>
         <Button
+          className="min-h-11 w-full sm:w-auto"
           isPending={busy}
           isDisabled={!pin}
           onPress={() => {

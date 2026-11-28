@@ -84,38 +84,80 @@ export function ImpactLeaderboard() {
           No impact events yet. Complete a handoff to appear here.
         </p>
       ) : (
-        <Table variant="secondary">
-          <Table.ScrollContainer>
-            <Table.Content aria-label="Impact leaderboard" className="min-w-[28rem]">
-              <Table.Header>
-                <Table.Column isRowHeader>Entity</Table.Column>
-                <Table.Column>Kind</Table.Column>
-                <Table.Column>kg</Table.Column>
-                <Table.Column>USD</Table.Column>
-              </Table.Header>
-              <Table.Body>
-                {entries.map((entry) => (
-                  <Table.Row key={`${entry.kind}-${entry.key}`} id={`${entry.kind}-${entry.key}`}>
-                    <Table.Cell>{entry.key}</Table.Cell>
-                    <Table.Cell>
-                      <Chip size="sm" variant="secondary">
-                        {entry.kind}
-                      </Chip>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <span className="tabular-nums">{entry.kg_diverted.toFixed(1)}</span>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <span className="tabular-nums">
-                        ${entry.value_saved_usd.toFixed(2)}
-                      </span>
-                    </Table.Cell>
-                  </Table.Row>
-                ))}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
+        <>
+          {/* Phone: stacked rows — avoids horizontal scroll from wide tables. */}
+          <ul className="divide-y divide-border sm:hidden">
+            {entries.map((entry) => (
+              <li
+                key={`${entry.kind}-${entry.key}`}
+                className="flex flex-col gap-2 px-4 py-3"
+              >
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <p className="min-w-0 truncate font-medium text-foreground">
+                    {entry.key}
+                  </p>
+                  <Chip size="sm" variant="secondary" className="shrink-0">
+                    {entry.kind}
+                  </Chip>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted">kg diverted</dt>
+                    <dd className="mt-0.5 tabular-nums text-foreground">
+                      {entry.kg_diverted.toFixed(1)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">Value saved</dt>
+                    <dd className="mt-0.5 tabular-nums text-foreground">
+                      ${entry.value_saved_usd.toFixed(2)}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden sm:block">
+            <Table variant="secondary">
+              <Table.ScrollContainer>
+                <Table.Content aria-label="Impact leaderboard">
+                  <Table.Header>
+                    <Table.Column isRowHeader>Entity</Table.Column>
+                    <Table.Column>Kind</Table.Column>
+                    <Table.Column>kg</Table.Column>
+                    <Table.Column>USD</Table.Column>
+                  </Table.Header>
+                  <Table.Body>
+                    {entries.map((entry) => (
+                      <Table.Row
+                        key={`${entry.kind}-${entry.key}`}
+                        id={`${entry.kind}-${entry.key}`}
+                      >
+                        <Table.Cell>{entry.key}</Table.Cell>
+                        <Table.Cell>
+                          <Chip size="sm" variant="secondary">
+                            {entry.kind}
+                          </Chip>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <span className="tabular-nums">
+                            {entry.kg_diverted.toFixed(1)}
+                          </span>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <span className="tabular-nums">
+                            ${entry.value_saved_usd.toFixed(2)}
+                          </span>
+                        </Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table.Content>
+              </Table.ScrollContainer>
+            </Table>
+          </div>
+        </>
       )}
     </Panel>
   );

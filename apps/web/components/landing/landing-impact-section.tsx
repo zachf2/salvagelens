@@ -106,11 +106,11 @@ export function LandingImpactSection({ signedIn }: { signedIn: boolean }) {
         </Button>
       </div>
 
-      <dl className="mt-6 grid grid-cols-3 gap-2 border-y border-border px-2 py-8 text-center sm:gap-6 sm:px-4 sm:py-10">
+      <dl className="mt-6 grid grid-cols-1 gap-6 border-y border-border px-2 py-8 text-center min-[400px]:grid-cols-3 min-[400px]:gap-2 sm:gap-6 sm:px-4 sm:py-10">
         {items.map((item) => (
           <div key={item.label} className="min-w-0">
             <dt className="text-xs text-muted sm:text-sm">{item.label}</dt>
-            <dd className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground sm:text-4xl md:text-5xl">
+            <dd className="mt-2 text-3xl font-semibold tabular-nums tracking-tight break-words text-foreground min-[400px]:text-xl sm:text-4xl md:text-5xl">
               {item.value}
             </dd>
           </div>

@@ -91,7 +91,9 @@ export default function AccountPage() {
             </div>
             <div>
               <dt className="text-xs text-muted">Email</dt>
-              <dd className="mt-1 font-medium text-foreground">{profile.email}</dd>
+              <dd className="mt-1 break-all font-medium text-foreground">
+                {profile.email}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Role</dt>

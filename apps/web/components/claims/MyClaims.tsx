@@ -456,7 +456,7 @@ export function MyClaims() {
           Enter the 4-digit PIN shared by the owner at pickup.
         </p>
         <input
-          className="mt-4 w-full rounded-lg border border-border bg-surface px-3 py-2 text-center text-2xl tracking-[0.35em] text-foreground"
+          className="mt-4 w-full min-w-0 rounded-lg border border-border bg-surface px-3 py-3 text-center text-2xl tracking-[0.2em] text-foreground sm:tracking-[0.35em]"
           inputMode="numeric"
           maxLength={4}
           value={pin}
@@ -465,11 +465,16 @@ export function MyClaims() {
           }
           aria-label="Handoff PIN"
         />
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="secondary" onPress={() => setPinOpen(false)}>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            variant="secondary"
+            className="min-h-11 w-full sm:w-auto"
+            onPress={() => setPinOpen(false)}
+          >
             Cancel
           </Button>
           <Button
+            className="min-h-11 w-full sm:w-auto"
             isPending={busyId === activeClaimId}
             isDisabled={pin.length !== 4}
             onPress={() => void onComplete()}
@@ -490,13 +495,18 @@ export function MyClaims() {
           shown again after you leave this session.
         </p>
         <p
-          className="anim-pin-pop mt-6 text-center text-4xl font-semibold tracking-[0.35em] text-foreground"
+          className="anim-pin-pop mt-6 text-center text-3xl font-semibold tracking-[0.2em] text-foreground sm:text-4xl sm:tracking-[0.35em]"
           aria-live="polite"
         >
           {handoffPin}
         </p>
         <div className="mt-6 flex justify-end">
-          <Button onPress={() => setOwnerPinOpen(false)}>Keep PIN</Button>
+          <Button
+            className="min-h-11 w-full sm:w-auto"
+            onPress={() => setOwnerPinOpen(false)}
+          >
+            Keep PIN
+          </Button>
         </div>
       </Dialog>
     </div>

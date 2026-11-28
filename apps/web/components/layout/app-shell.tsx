@@ -33,7 +33,7 @@ export function AppShell({ children, fullBleed = false }: AppShellProps) {
           className={
             fullBleed || edgeToEdge
               ? ''
-              : 'app-content mx-auto flex w-full max-w-app flex-1 flex-col px-4 py-5 sm:px-6 md:px-8 md:py-8'
+              : 'app-content mx-auto flex w-full max-w-app flex-1 flex-col py-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] md:pl-[max(2rem,env(safe-area-inset-left))] md:pr-[max(2rem,env(safe-area-inset-right))] md:py-8'
           }
         >
           {children}

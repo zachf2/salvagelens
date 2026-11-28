@@ -14,7 +14,7 @@ export function AppToastProvider({ children }: AppToastProviderProps) {
   return (
     <>
       {children}
-      <Toast.Provider placement="top end" maxVisibleToasts={3} width={380} />
+      <Toast.Provider placement="top end" maxVisibleToasts={3} width={320} />
       <InAppEventToasts />
     </>
   );
