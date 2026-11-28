@@ -51,6 +51,8 @@ async function runSql(label, sql) {
 const steps = [
   ['device_claim_status_enums', '20261127195900', 'device_claim_status_enums'],
   ['inventory_claim_approve', '20261127200000', 'inventory_claim_approve'],
+  ['claims_rls_no_recursion', '20261127201000', 'claims_rls_no_recursion'],
+  ['community_totals', '20261127202000', 'community_totals'],
 ];
 
 for (const [file, version, name] of steps) {
@@ -69,7 +71,9 @@ begin
       insert into supabase_migrations.schema_migrations (version, name)
       values
         ('20261127195900', 'device_claim_status_enums'),
-        ('20261127200000', 'inventory_claim_approve')
+        ('20261127200000', 'inventory_claim_approve'),
+        ('20261127201000', 'claims_rls_no_recursion'),
+        ('20261127202000', 'community_totals')
       on conflict do nothing;
     exception when others then
       raise notice 'could not record migration version: %', sqlerrm;

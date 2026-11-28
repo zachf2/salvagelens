@@ -69,6 +69,14 @@ const migInventoryClaim = readFileSync(
   join(ROOT, 'supabase/migrations/20261127200000_inventory_claim_approve.sql'),
   'utf8',
 );
+const migClaimsRls = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127201000_claims_rls_no_recursion.sql'),
+  'utf8',
+);
+const migCommunityTotals = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127202000_community_totals.sql'),
+  'utf8',
+);
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
 const migResult = await runSql('migration_init', migInit);
@@ -90,6 +98,18 @@ const inventoryClaimResult = await runSql(
 );
 if (!inventoryClaimResult.ok) process.exit(1);
 
+const claimsRlsResult = await runSql(
+  'migration_claims_rls_no_recursion',
+  migClaimsRls,
+);
+if (!claimsRlsResult.ok) process.exit(1);
+
+const communityTotalsResult = await runSql(
+  'migration_community_totals',
+  migCommunityTotals,
+);
+if (!communityTotalsResult.ok) process.exit(1);
+
 // Best-effort: mark migrations applied so future db push skips them
 await runSql(
   'record_migration',
@@ -103,7 +123,9 @@ begin
         ('20261124120000'),
         ('20261127120000'),
         ('20261127195900'),
-        ('20261127200000')
+        ('20261127200000'),
+        ('20261127201000'),
+        ('20261127202000')
       on conflict do nothing;
     exception when others then
       begin
@@ -112,7 +134,9 @@ begin
           ('20261124120000', 'init'),
           ('20261127120000', 'real_app_product_lock'),
           ('20261127195900', 'device_claim_status_enums'),
-          ('20261127200000', 'inventory_claim_approve')
+          ('20261127200000', 'inventory_claim_approve'),
+          ('20261127201000', 'claims_rls_no_recursion'),
+          ('20261127202000', 'community_totals')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;
