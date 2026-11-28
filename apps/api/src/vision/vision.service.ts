@@ -7,7 +7,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
-  DeviceScanSchema,
   applyHazardGate,
   overrideHazardFromText,
   type DeviceScan,
@@ -23,6 +22,11 @@ import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { IfixitService } from '../ifixit/ifixit.service';
 import { PushService } from '../push/push.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import {
+  VisionLooseSchema,
+  normalizeVisionObject,
+  type VisionLoose,
+} from './vision-normalize';
 
 const InsertedDeviceSchema = z.object({
   id: z.string().uuid(),
@@ -40,19 +44,29 @@ const VISION_MODEL_ID = 'gemini-3.8-flash' as const;
 const VISION_MAX_MODEL_FRAMES = 2;
 const VISION_TIMEOUT_MS = 180_000;
 
-/**
- * Schema for generateObject. Looser than DeviceScanSchema so
- * unsupported JSON-Schema constraints (e.g. format:uri on ifixit_guide_url)
- * do not reject the request; we normalize + re-parse after.
- */
-const VisionGenerationSchema = DeviceScanSchema.extend({
-  ifixit_guide_url: z.string().nullable(),
-});
-
 const DATA_URL_PREFIX = /^data:image\/[a-z0-9.+-]+;base64,/i;
 
 function stripDataUrlPrefix(data: string): string {
   return data.replace(DATA_URL_PREFIX, '');
+}
+
+function zodIssuesDetail(err: unknown): string | null {
+  const cause =
+    err instanceof Error && 'cause' in err ? (err as { cause?: unknown }).cause : undefined;
+  const zod =
+    cause instanceof z.ZodError
+      ? cause
+      : err instanceof z.ZodError
+        ? err
+        : null;
+  if (!zod) {
+    return null;
+  }
+  return zod.issues
+    .slice(0, 4)
+    .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    .join('; ')
+    .slice(0, 280);
 }
 
 function classifyVisionError(err: unknown): {
@@ -61,7 +75,8 @@ function classifyVisionError(err: unknown): {
 } {
   const message =
     err instanceof Error ? err.message : typeof err === 'string' ? err : 'unknown';
-  const detail = message.slice(0, 280);
+  const zodDetail = zodIssuesDetail(err);
+  const detail = (zodDetail ?? message).slice(0, 280);
   const lower = message.toLowerCase();
 
   if (
@@ -91,9 +106,17 @@ function classifyVisionError(err: unknown): {
     return { reason: 'model_not_found', detail };
   }
   if (
+    lower.includes('did not match schema') ||
+    lower.includes('no object generated') ||
+    lower.includes('typevalidation') ||
+    err instanceof z.ZodError ||
+    (err instanceof Error && err.name.includes('NoObjectGenerated'))
+  ) {
+    return { reason: 'schema_mismatch', detail };
+  }
+  if (
     lower.includes('invalid argument') ||
-    lower.includes('invalid_argument') ||
-    lower.includes('schema')
+    lower.includes('invalid_argument')
   ) {
     return { reason: 'invalid_argument', detail };
   }
@@ -209,14 +232,15 @@ export class VisionService {
     }));
 
     try {
-      // gemini-3.8-flash defaults to medium thinking; keep low for scan UX.
-      // structuredOutputs:false avoids Google rejecting Zod→JSON Schema
-      // features our DeviceScan shape may emit ("invalid argument").
+      // structuredOutputs:false — DeviceScan Zod constraints upset Google's
+      // schema compiler. Loose schema + normalizeVisionObject accepts messy
+      // JSON (string numbers, % probs, bad enums/URLs) that previously 502'd
+      // as "response did not match schema".
       // Cast args: AI SDK 5 + Zod 3 hits TS2589 on generateObject generics.
-      type VisionGen = z.infer<typeof VisionGenerationSchema>;
       const result = (await generateObject({
         model: google(VISION_MODEL_ID),
-        schema: VisionGenerationSchema,
+        schema: VisionLooseSchema,
+        maxRetries: 2,
         abortSignal: AbortSignal.timeout(VISION_TIMEOUT_MS),
         providerOptions: {
           google: {
@@ -234,31 +258,30 @@ export class VisionService {
                 type: 'text',
                 text: [
                   'Identify this e-waste device for salvage harvesting.',
-                  'Return a single JSON object matching the schema fields.',
-                  'Set hazard_tier carefully: HIGH_VOLTAGE_LOCKOUT for CRT, microwave, UPS lead-acid, swollen LiPo, laser-printer fuser;',
-                  'BATTERY_CAUTION for intact batteries; SAFE_LOW_VOLTAGE otherwise.',
-                  'If HIGH_VOLTAGE_LOCKOUT, teardown_steps must be an empty array.',
-                  'ifixit_guide_url may be null (prefer null over inventing a URL).',
-                  'salvageable_parts.kind must be one of MOTOR,BATTERY,DISPLAY,PSU,SENSOR,PCB,OTHER.',
+                  'Return ONE JSON object with keys:',
+                  'brand (string), model (string),',
+                  'open_chassis_components (string[]),',
+                  'has_persistent_storage (boolean),',
+                  'estimated_weight_kg (number),',
+                  'salvageable_parts (array of {kind,label,salvage_probability,estimated_value_usd}),',
+                  'hazard_tier (HIGH_VOLTAGE_LOCKOUT|BATTERY_CAUTION|SAFE_LOW_VOLTAGE),',
+                  'teardown_steps (string[]), ifixit_guide_url (string URL or null),',
+                  'estimated_total_value_usd (number).',
+                  'salvage_probability must be 0..1 (not percent).',
+                  'kind must be MOTOR|BATTERY|DISPLAY|PSU|SENSOR|PCB|OTHER.',
+                  'HIGH_VOLTAGE_LOCKOUT for CRT/microwave/UPS lead-acid/swollen LiPo/laser fuser;',
+                  'BATTERY_CAUTION for intact batteries; else SAFE_LOW_VOLTAGE.',
+                  'If HIGH_VOLTAGE_LOCKOUT, teardown_steps must be [].',
+                  'Prefer ifixit_guide_url null over inventing a URL.',
                 ].join(' '),
               },
               ...imageParts,
             ],
           },
         ],
-      } as never)) as { object: VisionGen };
+      } as never)) as { object: VisionLoose };
 
-      const object = result.object;
-      const ifixit =
-        object.ifixit_guide_url &&
-        /^https?:\/\//i.test(object.ifixit_guide_url)
-          ? object.ifixit_guide_url
-          : null;
-
-      return DeviceScanSchema.parse({
-        ...object,
-        ifixit_guide_url: ifixit,
-      });
+      return normalizeVisionObject(result.object);
     } catch (err) {
       const { reason, detail } = classifyVisionError(err);
       this.logger.error(
