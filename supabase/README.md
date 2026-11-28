@@ -21,6 +21,7 @@ real municipal / known Sudbury disposal sites.
 | `migrations/20261127203000_unlist_device.sql` | Owner unlist: `AVAILABLE` → `UNLISTED` (back to inventory, not delete) |
 | `migrations/20261128010000_meetup_claim_chat.sql` | Meetup pin on publish, hide-until-approved fuzzing, `claim_messages` + censorship RPC |
 | `migrations/20261128020000_landing_live_sections.sql` | Public `landing_catalog_preview` + `landing_depots` for marketing page |
+| `migrations/20261128120000_user_presence.sql` | `user_presence` for away-only Web Push (client heartbeats; Nest skips push while visible) |
 | `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
 
@@ -75,6 +76,14 @@ Landing live sections (`landing_catalog_preview`, `landing_depots`; needs `commu
 npx supabase db push
 # or:
 SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-landing-live-sections-migration.mjs
+```
+
+User presence (away-only Web Push; `user_presence` heartbeats):
+
+```bash
+npx supabase db push
+# or:
+SUPABASE_ACCESS_TOKEN=sbp_... node scripts/apply-user-presence-migration.mjs
 ```
 
 If the web app errors with `column devices.image_url does not exist`, the real-app migration is not on hosted yet. Apply with:

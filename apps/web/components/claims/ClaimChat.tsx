@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { Panel } from '@/components/ui/panel';
+import { postPushClaimChat } from '@/lib/api';
+import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
 
 const MessageRowSchema = z.object({
@@ -101,8 +103,24 @@ export function ClaimChat({ claimId, viewerId }: ClaimChatProps) {
       setError(rpcError.message);
       return;
     }
+    const preview = moderated.body;
     setDraft('');
     await load();
+    // Away-only push for the other participant (Nest gates on presence).
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        if (!token) {
+          return;
+        }
+        await postPushClaimChat(token, {
+          claim_id: claimId,
+          preview,
+        });
+      } catch {
+        // Non-blocking — Realtime toast still covers in-app.
+      }
+    })();
   }
 
   return (

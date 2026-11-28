@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
 
+import { isAppVisible } from '@/lib/presence';
 import {
   notifyClaimApproved,
   notifyClaimChatMessage,
@@ -33,8 +34,9 @@ const ClaimRowSchema = z.object({
 });
 
 /**
- * Supabase Realtime → HeroUI toasts while the app is open.
- * Complements Web Push (background). Dedupes by event id.
+ * Supabase Realtime → HeroUI toasts while the tab is visible.
+ * When hidden/away, Nest Web Push covers the same events (presence-gated).
+ * Dedupes by event id.
  */
 export function InAppEventToasts() {
   const seenRef = useRef(new Set<string>());
@@ -57,6 +59,14 @@ export function InAppEventToasts() {
         }
       }
       return true;
+    }
+
+    /** Skip toast when away — Web Push handles that path. */
+    function toastIfVisible(run: () => void): void {
+      if (!isAppVisible()) {
+        return;
+      }
+      run();
     }
 
     async function setup() {
@@ -114,14 +124,16 @@ export function InAppEventToasts() {
                 .select('device_id')
                 .eq('id', row.claim_id)
                 .maybeSingle();
-              notifyClaimChatMessage({
-                preview: row.body,
-                claimId: row.claim_id,
-                deviceId:
-                  typeof claim?.device_id === 'string'
-                    ? claim.device_id
-                    : undefined,
-              });
+              toastIfVisible(() =>
+                notifyClaimChatMessage({
+                  preview: row.body,
+                  claimId: row.claim_id,
+                  deviceId:
+                    typeof claim?.device_id === 'string'
+                      ? claim.device_id
+                      : undefined,
+                }),
+              );
             })();
           },
         )
@@ -155,7 +167,9 @@ export function InAppEventToasts() {
               }
               const label =
                 `${device.brand ?? 'Device'} ${device.model ?? ''}`.trim();
-              notifyClaimOnYours({ label, deviceId: row.device_id });
+              toastIfVisible(() =>
+                notifyClaimOnYours({ label, deviceId: row.device_id }),
+              );
             })();
           },
         )
@@ -181,7 +195,9 @@ export function InAppEventToasts() {
               row.status === 'ACTIVE'
             ) {
               if (remember(`claim-approved:${row.id}`)) {
-                notifyClaimApproved({ deviceId: row.device_id });
+                toastIfVisible(() =>
+                  notifyClaimApproved({ deviceId: row.device_id }),
+                );
               }
               return;
             }
@@ -192,7 +208,9 @@ export function InAppEventToasts() {
               row.status === 'CANCELLED'
             ) {
               if (remember(`claim-rejected:${row.id}`)) {
-                notifyClaimRejected({ deviceId: row.device_id });
+                toastIfVisible(() =>
+                  notifyClaimRejected({ deviceId: row.device_id }),
+                );
               }
               return;
             }
@@ -211,7 +229,7 @@ export function InAppEventToasts() {
                     .eq('id', row.device_id)
                     .maybeSingle();
                   if (device?.donor_id === uid) {
-                    notifyHandoffComplete();
+                    toastIfVisible(() => notifyHandoffComplete());
                   }
                 })();
               }

@@ -138,6 +138,21 @@ describe('Vision scan e2e (Gemini mocked)', () => {
                 insert: async () => ({ error: null }),
               };
             }
+            // Away-push presence / subscriptions (best-effort after scan).
+            if (table === 'user_presence' || table === 'push_subscriptions') {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    eq: () => ({
+                      gte: () => ({
+                        limit: async () => ({ data: [], error: null }),
+                      }),
+                    }),
+                    limit: async () => ({ data: [], error: null }),
+                  }),
+                }),
+              };
+            }
             throw new Error(`unexpected table ${table}`);
           },
         },
