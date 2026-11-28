@@ -14,6 +14,7 @@ function safeNext(value: string | null): string {
   return '/catalog';
 }
 
+/** Handles email-confirm / recovery redirects when Confirm email is enabled. */
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [message, setMessage] = useState('Signing you in…');
@@ -36,8 +37,7 @@ export default function AuthCallbackPage() {
       }
 
       if (code) {
-        // Middleware exchanges the code when it can. This is only a fallback
-        // for a request that reached the page with the verifier still stored.
+        // Middleware exchanges the code when it can. Fallback if the page still has it.
         const flowId = params.get('sb_flow_id');
         const { error } = await supabase.auth.exchangeCodeForSession(
           code,
@@ -55,8 +55,6 @@ export default function AuthCallbackPage() {
       const accessToken = hash.get('access_token');
       const refreshToken = hash.get('refresh_token');
       if (accessToken && refreshToken) {
-        // Magic links return the session in the URL hash. The browser client
-        // uses PKCE, so it will not store that hash on its own.
         const { error } = await supabase.auth.setSession({
           access_token: accessToken,
           refresh_token: refreshToken,
@@ -71,7 +69,7 @@ export default function AuthCallbackPage() {
       }
 
       setFailed(true);
-      setMessage('This magic link could not be used.');
+      setMessage('This auth link could not be used.');
     }
 
     void finish();
@@ -91,7 +89,7 @@ export default function AuthCallbackPage() {
             href="/login"
             className="mt-4 inline-block text-sm font-medium text-foreground underline-offset-4 hover:underline"
           >
-            Request a new link
+            Back to sign in
           </Link>
         ) : null}
       </Panel>

@@ -1,6 +1,6 @@
 # SalvageLens
 
-Turborepo + pnpm monorepo for SalvageLens (Gemini vision + Gemini embeddings · Leaflet · magic-link auth · Web Push · hosted Supabase).
+Turborepo + pnpm monorepo for SalvageLens (Gemini vision + Gemini embeddings · Leaflet · email/password auth · Web Push · hosted Supabase).
 
 ## Workspaces
 

@@ -2,7 +2,7 @@
 -- Embeddings generated via Gemini gemini-embedding-001 outputDimensionality=768. Regenerate with: node scripts/gen-seed-embeddings.mjs
 -- embedding_source=gemini-embedding-001 dims=768
 --
--- Demo auth users (magic-link these emails after seed, or create via Dashboard):
+-- Demo auth users (email/password — password for all: demo-seed-only):
 --   robotics@example.edu  → org profile 11111111-1111-4111-8111-111111111111 (Sudbury Robotics; Enable Push before matching demo)
 --   donor@example.com     → donor 22222222-2222-4222-8222-222222222222
 --   harvester@example.com → harvester 33333333-3333-4333-8333-333333333333

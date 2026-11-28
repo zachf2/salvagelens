@@ -57,7 +57,7 @@ function hasPkceVerifierCookie(request: NextRequest): boolean {
 }
 
 /**
- * Exchange a magic-link code before any browser client starts.
+ * Exchange an auth code (email confirm / recovery) before any browser client starts.
  * The verifier cookie is read from the request and the session is written
  * onto the redirect, so the code is only used once.
  */
@@ -107,7 +107,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const publicPath = isPublicPath(request.nextUrl.pathname);
 
   // A session refresh that finds a bad cookie clears every PKCE verifier.
-  // Leave an in-flight magic link alone on the public sign-in pages.
+  // Leave an in-flight email-confirm flow alone on the public sign-in pages.
   if (publicPath && hasPkceVerifierCookie(request)) {
     return NextResponse.next({ request });
   }
