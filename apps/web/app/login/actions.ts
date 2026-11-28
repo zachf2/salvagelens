@@ -96,3 +96,67 @@ export async function signUpWithPassword(
 
   return { error: null };
 }
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<AuthActionResult> {
+  const trimmed = email.trim();
+  if (!trimmed) {
+    return { error: 'Email is required.' };
+  }
+
+  const origin = originFrom(await headers());
+  if (!origin) {
+    return { error: 'Could not determine the app URL.' };
+  }
+
+  const supabase = await createClient();
+  // Always return a generic success to the client — Supabase does not reveal
+  // whether the address is registered when the project uses default settings.
+  const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+    redirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/reset-password')}`,
+  });
+
+  if (error) {
+    if (/rate limit|email rate/i.test(error.message)) {
+      return { error: error.message };
+    }
+    // Avoid leaking account existence on unexpected provider errors.
+    return { error: null };
+  }
+
+  return { error: null };
+}
+
+export async function updatePassword(
+  password: string,
+): Promise<AuthActionResult> {
+  if (!password) {
+    return { error: 'Password is required.' };
+  }
+  if (password.length < 6) {
+    return { error: 'Password must be at least 6 characters.' };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error:
+        'This reset link is invalid or expired. Request a new password reset email.',
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: error.message };
+  }
+
+  // End the recovery session so the user can sign in with the new password.
+  await supabase.auth.signOut();
+
+  return { error: null };
+}

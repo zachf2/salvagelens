@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, Input, Label, TextField } from '@heroui/react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -39,20 +40,23 @@ export function LoginForm() {
   const next = safeNext(searchParams.get('next'));
   const callbackFailed = searchParams.get('error') === 'auth';
   const devFailed = searchParams.get('error') === 'dev';
+  const resetOk = searchParams.get('reset') === 'ok';
 
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [status, setStatus] = useState<'idle' | 'working' | 'confirm' | 'error'>(
-    callbackFailed || devFailed ? 'error' : 'idle',
-  );
+  const [status, setStatus] = useState<
+    'idle' | 'working' | 'confirm' | 'error' | 'success'
+  >(callbackFailed || devFailed ? 'error' : resetOk ? 'success' : 'idle');
   const [message, setMessage] = useState<string | null>(
     callbackFailed
       ? 'That confirmation link is invalid or expired. Sign in or create an account.'
       : devFailed
         ? 'Dev sign-in failed. Check DEV_DUMMY_EMAIL / DEV_DUMMY_PASSWORD.'
-        : null,
+        : resetOk
+          ? 'Password updated. Sign in with your new password.'
+          : null,
   );
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -96,8 +100,7 @@ export function LoginForm() {
           {mode === 'signin' ? 'Sign in' : 'Create account'}
         </h1>
         <p className="mt-2 text-sm text-muted">
-          Email and password. Seed demo users use password{' '}
-          <span className="font-medium text-foreground">demo-seed-only</span>.
+          Use the email and password for your account.
         </p>
       </div>
 
@@ -179,6 +182,16 @@ export function LoginForm() {
               className="w-full"
             />
           </TextField>
+          {mode === 'signin' ? (
+            <p className="text-sm text-muted">
+              <Link
+                href="/forgot-password"
+                className="font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </p>
+          ) : null}
           <Button
             type="submit"
             fullWidth
