@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { z } from 'zod';
 
+import { ClaimChat } from '@/components/claims/ClaimChat';
+import { MeetupReveal } from '@/components/meetup/MeetupReveal';
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { ListState } from '@/components/ui/list-state';
 import { Panel } from '@/components/ui/panel';
@@ -88,6 +90,7 @@ export function MyClaims() {
   const [activeClaimId, setActiveClaimId] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewerId, setViewerId] = useState<string | null>(null);
   const setClaim = useClaimStore((s) => s.setClaim);
   const handoffPin = useClaimStore((s) => s.handoffPin);
   const storeClaimId = useClaimStore((s) => s.claimId);
@@ -98,10 +101,12 @@ export function MyClaims() {
     const { data: sessionData } = await supabase.auth.getSession();
     const uid = sessionData.session?.user.id;
     if (!uid) {
+      setViewerId(null);
       setError('Sign in to see your claims.');
       setLoading(false);
       return;
     }
+    setViewerId(uid);
 
     const withImage =
       'id, device_id, claimer_id, status, expires_at, created_at, devices(brand, model, image_url, hazard_tier, status, donor_id)';
@@ -335,13 +340,21 @@ export function MyClaims() {
                         </Button>
                       </div>
                     ) : claim.status === 'ACTIVE' ? (
-                      <p className="text-sm text-muted">
-                        Approved. Share the handoff PIN with the claimer at
-                        pickup
-                        {storeClaimId === claim.id && handoffPin
-                          ? ` (PIN ${handoffPin})`
-                          : ' (shown once when you approve).'}
-                      </p>
+                      <>
+                        <p className="text-sm text-muted">
+                          Approved. Share the handoff PIN with the claimer at
+                          pickup
+                          {storeClaimId === claim.id && handoffPin
+                            ? ` (PIN ${handoffPin})`
+                            : ' (shown once when you approve).'}
+                        </p>
+                        <MeetupReveal deviceId={claim.device_id} compact />
+                      </>
+                    ) : null}
+                    {viewerId &&
+                    (claim.status === 'PENDING_APPROVAL' ||
+                      claim.status === 'ACTIVE') ? (
+                      <ClaimChat claimId={claim.id} viewerId={viewerId} />
                     ) : null}
                   </Panel>
                 </li>
@@ -397,13 +410,15 @@ export function MyClaims() {
                     </Link>
                     {claim.status === 'PENDING_APPROVAL' ? (
                       <p className="text-sm text-muted">
-                        Waiting for the owner to approve or reject.
+                        Waiting for the owner to approve or reject. Exact meetup
+                        stays hidden until then if the owner opted in.
                       </p>
                     ) : (
                       <>
                         <p className="text-sm text-muted">
                           Approved. Enter the PIN the owner shares at pickup.
                         </p>
+                        <MeetupReveal deviceId={claim.device_id} compact />
                         <Button
                           size="sm"
                           className="self-start"
@@ -417,6 +432,11 @@ export function MyClaims() {
                         </Button>
                       </>
                     )}
+                    {viewerId &&
+                    (claim.status === 'PENDING_APPROVAL' ||
+                      claim.status === 'ACTIVE') ? (
+                      <ClaimChat claimId={claim.id} viewerId={viewerId} />
+                    ) : null}
                   </Panel>
                 </li>
               );

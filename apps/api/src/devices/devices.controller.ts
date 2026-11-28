@@ -1,4 +1,8 @@
-import { Controller, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  DevicePublishRequestSchema,
+  type DevicePublishRequest,
+} from '@salvagelens/shared';
 import { z } from 'zod';
 
 import { AuthGuard } from '../auth/auth.guard';
@@ -16,7 +20,9 @@ export class DevicesController {
   async publish(
     @CurrentUser() user: AuthUser,
     @Param('id', new ZodValidationPipe(z.string().uuid())) id: string,
+    @Body(new ZodValidationPipe(DevicePublishRequestSchema))
+    body: DevicePublishRequest,
   ): Promise<{ ok: true; device_id: string }> {
-    return this.devicesService.publish(user, id);
+    return this.devicesService.publish(user, id, body);
   }
 }

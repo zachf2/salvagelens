@@ -81,6 +81,10 @@ const migUnlist = readFileSync(
   join(ROOT, 'supabase/migrations/20261127203000_unlist_device.sql'),
   'utf8',
 );
+const migMeetupChat = readFileSync(
+  join(ROOT, 'supabase/migrations/20261128010000_meetup_claim_chat.sql'),
+  'utf8',
+);
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8');
 
 const migResult = await runSql('migration_init', migInit);
@@ -117,6 +121,12 @@ if (!communityTotalsResult.ok) process.exit(1);
 const unlistResult = await runSql('migration_unlist_device', migUnlist);
 if (!unlistResult.ok) process.exit(1);
 
+const meetupChatResult = await runSql(
+  'migration_meetup_claim_chat',
+  migMeetupChat,
+);
+if (!meetupChatResult.ok) process.exit(1);
+
 // Best-effort: mark migrations applied so future db push skips them
 await runSql(
   'record_migration',
@@ -133,7 +143,8 @@ begin
         ('20261127200000'),
         ('20261127201000'),
         ('20261127202000'),
-        ('20261127203000')
+        ('20261127203000'),
+        ('20261128010000')
       on conflict do nothing;
     exception when others then
       begin
@@ -145,7 +156,8 @@ begin
           ('20261127200000', 'inventory_claim_approve'),
           ('20261127201000', 'claims_rls_no_recursion'),
           ('20261127202000', 'community_totals'),
-          ('20261127203000', 'unlist_device')
+          ('20261127203000', 'unlist_device'),
+          ('20261128010000', 'meetup_claim_chat')
         on conflict do nothing;
       exception when others then
         raise notice 'could not record migration version: %', sqlerrm;
@@ -166,7 +178,7 @@ await runSql(
 );
 await runSql(
   'verify_procs',
-  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim','publish_device','approve_claim','reject_claim') order by 1;",
+  "select proname from pg_proc where proname in ('match_device_to_wishlists','create_claim','publish_device','approve_claim','reject_claim','get_device_meetup','send_claim_message') order by 1;",
 );
 await runSql(
   'verify_wishlists',

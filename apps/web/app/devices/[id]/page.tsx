@@ -2,12 +2,17 @@
 
 import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import { Button, Chip } from '@heroui/react';
-import type { SalvageablePart } from '@salvagelens/shared';
+import type {
+  DevicePublishRequest,
+  SalvageablePart,
+} from '@salvagelens/shared';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { ClaimButton } from '@/components/claims/ClaimButton';
+import { MeetupReveal } from '@/components/meetup/MeetupReveal';
 import { HazardLockoutBanner } from '@/components/scan/HazardLockoutBanner';
 import { TrustPanel } from '@/components/trust/TrustPanel';
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
@@ -19,6 +24,14 @@ import { deviceTitle } from '@/lib/devices';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
 import { useDeviceScan } from '@/lib/use-device-scan';
+
+const MeetupPinPicker = dynamic(
+  () =>
+    import('@/components/meetup/MeetupPinPicker').then(
+      (mod) => mod.MeetupPinPicker,
+    ),
+  { ssr: false },
+);
 
 export default function DeviceDetailPage() {
   const params = useParams<{ id: string }>();
@@ -35,6 +48,7 @@ export default function DeviceDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [listedLocally, setListedLocally] = useState(false);
   const [unlistedLocally, setUnlistedLocally] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -128,7 +142,7 @@ export default function DeviceDetailPage() {
     setUnlistedLocally(true);
   }
 
-  async function onPublish(id: string) {
+  async function onPublish(id: string, body: DevicePublishRequest) {
     setPublishBusy(true);
     setActionError(null);
     try {
@@ -136,9 +150,10 @@ export default function DeviceDetailPage() {
       if (!token) {
         throw new Error('Sign in required');
       }
-      await publishDevice(token, id);
+      await publishDevice(token, id, body);
       setUnlistedLocally(false);
       setListedLocally(true);
+      setPinOpen(false);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Publish failed');
     } finally {
@@ -190,6 +205,10 @@ export default function DeviceDetailPage() {
         canReport={!isOwner}
         reportReady={viewerReady}
       />
+
+      {!isUnlisted && viewerReady ? (
+        <MeetupReveal deviceId={device.id} />
+      ) : null}
 
       <section className="space-y-3" aria-labelledby="key-figures">
         <h2 id="key-figures" className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
@@ -290,14 +309,11 @@ export default function DeviceDetailPage() {
             )
           ) : isUnlisted && isOwner ? (
             <>
-              <Button
-                isPending={publishBusy}
-                onPress={() => void onPublish(device.id)}
-              >
+              <Button isPending={publishBusy} onPress={() => setPinOpen(true)}>
                 List in catalog
               </Button>
               <p className="text-sm text-muted">
-                This device is in your inventory only until you list it.
+                Set a meetup pin to list this device in the catalog.
               </p>
             </>
           ) : isAvailable && !isOwner ? (
@@ -324,6 +340,16 @@ export default function DeviceDetailPage() {
           ) : null}
         </Panel>
       ) : null}
+
+      <MeetupPinPicker
+        open={pinOpen}
+        onClose={() => setPinOpen(false)}
+        busy={publishBusy}
+        initial={device.latLng}
+        onConfirm={(value) => {
+          void onPublish(device.id, value);
+        }}
+      />
     </section>
   );
 }

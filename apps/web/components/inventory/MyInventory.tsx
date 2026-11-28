@@ -1,9 +1,11 @@
 'use client';
 
 import { Button, Chip } from '@heroui/react';
+import type { DevicePublishRequest } from '@salvagelens/shared';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { DeviceThumbnail } from '@/components/ui/device-thumbnail';
 import { HazardChip } from '@/components/ui/hazard-chip';
@@ -14,6 +16,7 @@ import { resolveDeviceImage } from '@/lib/device-images';
 import {
   DEVICE_SELECT_LIST,
   DEVICE_SELECT_LIST_NO_IMAGE,
+  DEVICE_SELECT_LIST_NO_MEETUP,
   deviceTitle,
   loadDeviceRows,
   type DeviceRow,
@@ -22,6 +25,14 @@ import { HAZARD_LABEL } from '@/lib/hazard';
 import { useOnlineStatus } from '@/lib/network';
 import { getAccessToken } from '@/lib/session';
 import { createClient } from '@/lib/supabase/client';
+
+const MeetupPinPicker = dynamic(
+  () =>
+    import('@/components/meetup/MeetupPinPicker').then(
+      (mod) => mod.MeetupPinPicker,
+    ),
+  { ssr: false },
+);
 
 function pieceDescription(device: DeviceRow): string {
   const status = device.status
@@ -40,6 +51,7 @@ export function MyInventory() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [publishTarget, setPublishTarget] = useState<DeviceRow | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +82,7 @@ export function MyInventory() {
             .order('created_at', { ascending: false }),
         DEVICE_SELECT_LIST,
         DEVICE_SELECT_LIST_NO_IMAGE,
+        DEVICE_SELECT_LIST_NO_MEETUP,
       );
 
       if (cancelled) {
@@ -137,7 +150,7 @@ export function MyInventory() {
     );
   }
 
-  async function publish(deviceId: string) {
+  async function publish(deviceId: string, body: DevicePublishRequest) {
     setBusyId(deviceId);
     setError(null);
     try {
@@ -145,12 +158,20 @@ export function MyInventory() {
       if (!token) {
         throw new Error('Sign in required');
       }
-      await publishDevice(token, deviceId);
+      await publishDevice(token, deviceId, body);
       setDevices((prev) =>
         prev.map((d) =>
-          d.id === deviceId ? { ...d, status: 'AVAILABLE' as const } : d,
+          d.id === deviceId
+            ? {
+                ...d,
+                status: 'AVAILABLE' as const,
+                meetup_label: body.label ?? null,
+                hide_meetup_until_approved: body.hide_until_approved,
+              }
+            : d,
         ),
       );
+      setPublishTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Publish failed');
     } finally {
@@ -183,9 +204,9 @@ export function MyInventory() {
           My devices
         </h1>
         <p className="mt-2 max-w-xl text-sm text-muted">
-          Scans stay in your inventory until you list them in the catalog.
-          Lockouts never appear in the public catalog — route them to certified
-          depots.
+          Scans stay in your inventory until you list them in the catalog. Listing
+          needs a meetup pin. Lockouts never appear in the public catalog — route
+          them to certified depots.
         </p>
       </div>
 
@@ -302,7 +323,7 @@ export function MyInventory() {
                         <Button
                           size="sm"
                           isPending={busyId === device.id}
-                          onPress={() => void publish(device.id)}
+                          onPress={() => setPublishTarget(device)}
                         >
                           List in catalog
                         </Button>
@@ -342,6 +363,19 @@ export function MyInventory() {
           </ul>
         </section>
       ) : null}
+
+      <MeetupPinPicker
+        open={Boolean(publishTarget)}
+        onClose={() => setPublishTarget(null)}
+        busy={Boolean(publishTarget && busyId === publishTarget.id)}
+        initial={publishTarget?.latLng ?? null}
+        onConfirm={(value) => {
+          if (!publishTarget) {
+            return;
+          }
+          void publish(publishTarget.id, value);
+        }}
+      />
     </div>
   );
 }

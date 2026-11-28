@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import type { DevicePublishRequest } from '@salvagelens/shared';
 import { z } from 'zod';
 
 import type { AuthUser } from '../auth/auth-user';
@@ -22,10 +23,15 @@ export class DevicesService {
   async publish(
     user: AuthUser,
     deviceId: string,
+    body: DevicePublishRequest,
   ): Promise<{ ok: true; device_id: string }> {
     const client = this.supabase.asUser(user.accessToken);
     const { error } = await client.rpc('publish_device', {
       p_device_id: deviceId,
+      p_lat: body.lat,
+      p_lng: body.lng,
+      p_label: body.label ?? null,
+      p_hide_until_approved: body.hide_until_approved,
     });
 
     if (error) {
