@@ -152,11 +152,16 @@ self.addEventListener('push', (event) => {
       } else if (data.device_id) {
         if (kind === 'depot_reminder') {
           payload.url = `/inventory?device=${encodeURIComponent(data.device_id)}`;
+        } else if (kind === 'scan_finished') {
+          payload.url = `/devices/${encodeURIComponent(data.device_id)}`;
+        } else if (kind === 'handoff_complete') {
+          payload.url = '/impact';
         } else if (
           kind === 'claim_on_yours' ||
           kind === 'claim_expiring' ||
           kind === 'claim_approved' ||
-          kind === 'claim_rejected'
+          kind === 'claim_rejected' ||
+          kind === 'claim_chat'
         ) {
           payload.url = `/claims?device=${encodeURIComponent(data.device_id)}`;
         } else {

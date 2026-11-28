@@ -318,6 +318,14 @@ export class ClaimsService {
       );
     }
 
+    void this.notifyDonorOfHandoff(claim.device_id, claimId).catch(
+      (err: unknown) => {
+        this.logger.warn(
+          `handoff_complete push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      },
+    );
+
     return { ok: true };
   }
 
@@ -447,6 +455,30 @@ export class ClaimsService {
       device_id: deviceId,
       claim_id: claimId,
       url: `/claims?device=${encodeURIComponent(deviceId)}`,
+    });
+  }
+
+  private async notifyDonorOfHandoff(
+    deviceId: string,
+    claimId: string,
+  ): Promise<void> {
+    const { data: device } = await this.supabase.admin
+      .from('devices')
+      .select('donor_id')
+      .eq('id', deviceId)
+      .maybeSingle();
+
+    if (!device?.donor_id) {
+      return;
+    }
+
+    await this.pushService.sendNotification(device.donor_id, {
+      kind: 'handoff_complete',
+      title: 'Handoff complete',
+      body: 'The claim is archived off live feeds.',
+      device_id: deviceId,
+      claim_id: claimId,
+      url: '/impact',
     });
   }
 

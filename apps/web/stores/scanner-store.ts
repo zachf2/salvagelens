@@ -5,6 +5,7 @@ import type {
 import { create } from 'zustand';
 
 import { postVisionScan } from '@/lib/api';
+import { isAppVisible } from '@/lib/presence';
 import { notifyScanFailed, notifyScanFinished } from '@/lib/toasts';
 
 export type ScannerState = {
@@ -63,11 +64,14 @@ export const useScannerStore = create<ScannerState>((set, get) => ({
         frames: [],
         scanError: null,
       });
-      notifyScanFinished({
-        deviceId: result.device_id,
-        brand: result.brand,
-        model: result.model,
-      });
+      // Visible → toast; away → Nest scan_finished push (presence-gated).
+      if (isAppVisible()) {
+        notifyScanFinished({
+          deviceId: result.device_id,
+          brand: result.brand,
+          model: result.model,
+        });
+      }
       return result;
     } catch (err) {
       if (get().scanGeneration !== generation) {
@@ -75,7 +79,10 @@ export const useScannerStore = create<ScannerState>((set, get) => ({
       }
       const message = err instanceof Error ? err.message : 'Scan failed';
       set({ uploading: false, scanError: message });
-      notifyScanFailed(message);
+      // Failures stay in-app (no push kind); toast when visible.
+      if (isAppVisible()) {
+        notifyScanFailed(message);
+      }
       return null;
     }
   },

@@ -17,6 +17,12 @@ export type MatchPushPayload = {
   similarity: number;
 };
 
+/**
+ * A client counts as present when it last heartbeated `visible: true`
+ * within this window. Heartbeat interval on the web client is ~25s.
+ */
+const PRESENCE_TTL_MS = 60_000;
+
 @Injectable()
 export class PushService {
   private readonly logger = new Logger(PushService.name);
@@ -55,10 +61,69 @@ export class PushService {
     }
   }
 
+  /**
+   * Record focus/visibility from a browser tab.
+   * Nest uses this to skip Web Push while any recent visible client exists
+   * (Realtime HeroUI toasts cover the in-app case).
+   */
+  async upsertPresence(
+    userId: string,
+    clientId: string,
+    visible: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase.admin.from('user_presence').upsert(
+      {
+        user_id: userId,
+        client_id: clientId,
+        visible,
+        last_seen_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,client_id' },
+    );
+
+    if (error) {
+      throw new Error(`Failed to upsert presence: ${error.message}`);
+    }
+  }
+
+  /**
+   * True when at least one client for this user heartbeated visible within TTL.
+   */
+  async isUserPresent(userId: string): Promise<boolean> {
+    const cutoff = new Date(Date.now() - PRESENCE_TTL_MS).toISOString();
+    const { data, error } = await this.supabase.admin
+      .from('user_presence')
+      .select('client_id')
+      .eq('user_id', userId)
+      .eq('visible', true)
+      .gte('last_seen_at', cutoff)
+      .limit(1);
+
+    if (error) {
+      this.logger.warn(`Presence check failed: ${error.message}`);
+      // Fail open toward push so away users are not silently dropped.
+      return false;
+    }
+
+    return Boolean(data && data.length > 0);
+  }
+
+  /**
+   * Send Web Push only when the user is away (no recent visible client).
+   * In-app HeroUI toasts handle the focused/visible case.
+   */
   async sendNotification(
     userId: string,
     payload: PushNotificationPayload,
   ): Promise<void> {
+    const present = await this.isUserPresent(userId);
+    if (present) {
+      this.logger.debug(
+        `Skip push ${payload.kind} for ${userId} — client present (toast covers)`,
+      );
+      return;
+    }
+
     this.ensureVapid();
 
     const { data, error } = await this.supabase.admin
@@ -118,6 +183,65 @@ export class PushService {
       part_label: payload.part_label,
       similarity: payload.similarity,
       url: `/catalog?device=${encodeURIComponent(payload.device_id)}`,
+    });
+  }
+
+  /**
+   * Notify the other claim participant of a new chat message (away-only).
+   * Caller must already be a participant (enforced in controller/service).
+   */
+  async notifyClaimChat(input: {
+    senderId: string;
+    claimId: string;
+    preview: string;
+    messageId?: string;
+  }): Promise<void> {
+    const { data: claim, error } = await this.supabase.admin
+      .from('claims')
+      .select('id, device_id, claimer_id')
+      .eq('id', input.claimId)
+      .maybeSingle();
+
+    if (error || !claim) {
+      this.logger.warn(
+        `claim_chat notify: claim missing (${error?.message ?? 'none'})`,
+      );
+      return;
+    }
+
+    const { data: device } = await this.supabase.admin
+      .from('devices')
+      .select('donor_id')
+      .eq('id', claim.device_id)
+      .maybeSingle();
+
+    const donorId =
+      typeof device?.donor_id === 'string' ? device.donor_id : null;
+    if (!donorId) {
+      return;
+    }
+
+    const participants = new Set([claim.claimer_id as string, donorId]);
+    if (!participants.has(input.senderId)) {
+      this.logger.warn('claim_chat notify: sender not a participant');
+      return;
+    }
+
+    const recipientId =
+      input.senderId === donorId ? (claim.claimer_id as string) : donorId;
+
+    const preview =
+      input.preview.length > 120
+        ? `${input.preview.slice(0, 117)}…`
+        : input.preview;
+
+    await this.sendNotification(recipientId, {
+      kind: 'claim_chat',
+      title: 'New claim message',
+      body: preview,
+      device_id: claim.device_id as string,
+      claim_id: input.claimId,
+      url: `/claims?device=${encodeURIComponent(claim.device_id as string)}`,
     });
   }
 }

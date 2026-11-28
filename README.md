@@ -47,8 +47,8 @@ Built as a Turborepo monorepo: **Next.js PWA** (Netlify) · **NestJS API** (Rail
 - **Impact** tracks community salvage progress (community totals + leaderboard) so donors and harvesters can see what they’ve kept out of landfill.
 
 ### Notifications
-- **In-app HeroUI toasts** while the app is open: scan finished, claim chat, list/unlist, claim request/approve/reject, handoff/drop-off complete, depot routed.
-- **Web Push** (VAPID + service worker) for background alerts: wishlist match on publish, claim on your device, approve/reject, expiry, depot reminder.
+- **In-app HeroUI toasts** while the tab is visible: scan finished, claim chat, list/unlist, claim request/approve/reject, handoff/drop-off complete, depot routed.
+- **Web Push** (VAPID + service worker) for the **same lifecycle events when away** (tab hidden / no live client), plus background-only kinds: wishlist match on publish, claim expiry, depot reminder.
 
 ### Account, auth & PWA
 - **Email/password** auth via Supabase (sign up / sign in).
@@ -98,7 +98,7 @@ Meet, exchange the PIN / complete handoff in-app → claim archives. For lockout
 Visit **Impact** to see community totals and how your salvage activity stacks up.
 
 ### 9. Install & stay notified
-On **Account**, use **Install app** (supported browsers) and enable **Web Push** so claim and match alerts reach you when the tab isn’t open. In-app toasts still cover the same events while you’re using SalvageLens.
+On **Account**, use **Install app** (supported browsers) and enable **Web Push** so scan/claim/chat/handoff and match alerts reach you when the tab isn’t open. In-app toasts cover the same events while the tab is visible (no duplicate push).
 
 ---
 

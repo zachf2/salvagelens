@@ -26,9 +26,13 @@ export {
 export { WishlistCreateSchema, type WishlistCreate } from './wishlist.js';
 export {
   PushSubscriptionSchema,
+  PresenceHeartbeatSchema,
+  ClaimChatNotifySchema,
   PushNotificationKindSchema,
   PushNotificationPayloadSchema,
   type PushSubscription,
+  type PresenceHeartbeat,
+  type ClaimChatNotify,
   type PushNotificationKind,
   type PushNotificationPayload,
 } from './push.js';

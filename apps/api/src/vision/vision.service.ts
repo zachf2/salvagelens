@@ -21,6 +21,7 @@ import type { AuthUser } from '../auth/auth-user';
 import type { Env } from '../config/env.schema';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { IfixitService } from '../ifixit/ifixit.service';
+import { PushService } from '../push/push.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 const InsertedDeviceSchema = z.object({
@@ -36,6 +37,7 @@ export class VisionService {
     private readonly supabase: SupabaseService,
     private readonly ifixit: IfixitService,
     private readonly embeddings: EmbeddingsService,
+    private readonly pushService: PushService,
   ) {}
 
   async scan(
@@ -63,6 +65,23 @@ export class VisionService {
         `finalizeScanAsync failed for ${deviceId}: ${err instanceof Error ? err.message : 'unknown'}`,
       );
     });
+
+    // Away-only: if the scanner left the tab, presence-gated push deep-links
+    // to the new device. Visible clients get the HeroUI toast instead.
+    const label = `${gated.brand} ${gated.model}`.trim() || 'Device';
+    void this.pushService
+      .sendNotification(user.id, {
+        kind: 'scan_finished',
+        title: 'Scan finished',
+        body: `${label} is in your inventory.`,
+        device_id: deviceId,
+        url: `/devices/${deviceId}`,
+      })
+      .catch((err: unknown) => {
+        this.logger.warn(
+          `scan_finished push failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      });
 
     return {
       ...gated,

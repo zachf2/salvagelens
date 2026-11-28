@@ -1,13 +1,17 @@
 import {
+  ClaimChatNotifySchema,
   ClaimDTOSchema,
   DeviceScanSchema,
+  PresenceHeartbeatSchema,
   PushSubscriptionSchema,
   VisionScanResponseSchema,
+  type ClaimChatNotify,
   type ClaimCreateRequest,
   type ClaimDTO,
   type DeviceContentUpdate,
   type DevicePublishRequest,
   type DeviceScan,
+  type PresenceHeartbeat,
   type PushSubscription,
   type VisionScanRequest,
   type VisionScanResponse,
@@ -140,6 +144,32 @@ export async function postPushSubscribe(
   const parsed = PushSubscriptionSchema.parse(body);
   return apiFetch(
     '/api/v1/push/subscribe',
+    { method: 'POST', body: JSON.stringify(parsed) },
+    z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
+export async function postPushPresence(
+  accessToken: string,
+  body: PresenceHeartbeat,
+): Promise<{ ok: true }> {
+  const parsed = PresenceHeartbeatSchema.parse(body);
+  return apiFetch(
+    '/api/v1/push/presence',
+    { method: 'POST', body: JSON.stringify(parsed) },
+    z.object({ ok: z.literal(true) }),
+    accessToken,
+  );
+}
+
+export async function postPushClaimChat(
+  accessToken: string,
+  body: ClaimChatNotify,
+): Promise<{ ok: true }> {
+  const parsed = ClaimChatNotifySchema.parse(body);
+  return apiFetch(
+    '/api/v1/push/claim-chat',
     { method: 'POST', body: JSON.stringify(parsed) },
     z.object({ ok: z.literal(true) }),
     accessToken,
