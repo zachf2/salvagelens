@@ -48,13 +48,16 @@ async function runSql(label, sql) {
   return { ok: res.ok, status: res.status, parsed };
 }
 
-const mig = readFileSync(
-  join(ROOT, 'supabase/migrations/20261127200000_inventory_claim_approve.sql'),
-  'utf8',
-);
+const steps = [
+  ['device_claim_status_enums', '20261127195900', 'device_claim_status_enums'],
+  ['inventory_claim_approve', '20261127200000', 'inventory_claim_approve'],
+];
 
-const migResult = await runSql('inventory_claim_approve', mig);
-if (!migResult.ok) process.exit(1);
+for (const [file, version, name] of steps) {
+  const sql = readFileSync(join(ROOT, 'supabase/migrations', `${version}_${file}.sql`), 'utf8');
+  const result = await runSql(name, sql);
+  if (!result.ok) process.exit(1);
+}
 
 await runSql(
   'record_migration',
@@ -63,17 +66,13 @@ do $record$
 begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     begin
-      insert into supabase_migrations.schema_migrations (version)
-      values ('20261127200000')
+      insert into supabase_migrations.schema_migrations (version, name)
+      values
+        ('20261127195900', 'device_claim_status_enums'),
+        ('20261127200000', 'inventory_claim_approve')
       on conflict do nothing;
     exception when others then
-      begin
-        insert into supabase_migrations.schema_migrations (version, name)
-        values ('20261127200000', 'inventory_claim_approve')
-        on conflict do nothing;
-      exception when others then
-        raise notice 'could not record migration version: %', sqlerrm;
-      end;
+      raise notice 'could not record migration version: %', sqlerrm;
     end;
   end if;
 end

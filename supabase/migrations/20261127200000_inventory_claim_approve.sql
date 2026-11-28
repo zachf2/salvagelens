@@ -1,12 +1,8 @@
 -- Inventory-first listing + claim approval before handoff
 -- Scan → UNLISTED (inventory only); publish → AVAILABLE (catalog).
 -- Claim → PENDING_APPROVAL; owner approve → ACTIVE + CLAIMED + PIN; reject → CANCELLED.
-
--- ---------------------------------------------------------------------------
--- Enums (PG15+: usable in the same transaction after ADD VALUE)
--- ---------------------------------------------------------------------------
-alter type public.device_status add value if not exists 'UNLISTED';
-alter type public.claim_status add value if not exists 'PENDING_APPROVAL';
+-- Enum values are added in 20261127195900_device_claim_status_enums.sql.
+-- They must already be committed; Postgres rejects use in the same transaction.
 
 -- ---------------------------------------------------------------------------
 -- Defaults / columns
