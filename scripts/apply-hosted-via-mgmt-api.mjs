@@ -61,6 +61,10 @@ const migRealApp = readFileSync(
   join(ROOT, 'supabase/migrations/20261127120000_real_app_product_lock.sql'),
   'utf8',
 );
+const migDeviceClaimEnums = readFileSync(
+  join(ROOT, 'supabase/migrations/20261127195900_device_claim_status_enums.sql'),
+  'utf8',
+);
 const migInventoryClaim = readFileSync(
   join(ROOT, 'supabase/migrations/20261127200000_inventory_claim_approve.sql'),
   'utf8',
@@ -72,6 +76,13 @@ if (!migResult.ok) process.exit(1);
 
 const realAppResult = await runSql('migration_real_app', migRealApp);
 if (!realAppResult.ok) process.exit(1);
+
+// Enum ADD VALUE must commit before later statements use the labels.
+const enumResult = await runSql(
+  'migration_device_claim_status_enums',
+  migDeviceClaimEnums,
+);
+if (!enumResult.ok) process.exit(1);
 
 const inventoryClaimResult = await runSql(
   'migration_inventory_claim_approve',
@@ -88,7 +99,11 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     begin
       insert into supabase_migrations.schema_migrations (version)
-      values ('20261124120000'), ('20261127120000'), ('20261127200000')
+      values
+        ('20261124120000'),
+        ('20261127120000'),
+        ('20261127195900'),
+        ('20261127200000')
       on conflict do nothing;
     exception when others then
       begin
@@ -96,6 +111,7 @@ begin
         values
           ('20261124120000', 'init'),
           ('20261127120000', 'real_app_product_lock'),
+          ('20261127195900', 'device_claim_status_enums'),
           ('20261127200000', 'inventory_claim_approve')
         on conflict do nothing;
       exception when others then

@@ -14,7 +14,8 @@ real municipal / known Sudbury disposal sites.
 | `migrations/20261124120000_init.sql` | extensions, enums, tables, HNSW/GIST, CHECK, RPCs, RLS, Realtime, storage |
 | `migrations/20261127120000_real_app_product_lock.sql` | `devices.image_url`, catalog RLS (no public lockouts), withdraw/depot RPCs, `device-images` bucket |
 | `migrations/20261127123000_impact_leaderboard.sql` | impact / leaderboard |
-| `migrations/20261127200000_inventory_claim_approve.sql` | `UNLISTED` devices + `PENDING_APPROVAL` claims; publish / approve / reject RPCs |
+| `migrations/20261127195900_device_claim_status_enums.sql` | Add `UNLISTED` + `PENDING_APPROVAL` enum values (separate txn before use) |
+| `migrations/20261127200000_inventory_claim_approve.sql` | Inventory-first listing + claim approve/reject RPCs / RLS |
 | `seed.sql` | Sudbury wishlists, 5 devices/user (+ images), Sudbury depots, demo auth users |
 | `config.jsonc` | local CLI config (`db.seed.sql_paths`) |
 
