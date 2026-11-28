@@ -157,8 +157,9 @@ export default function AccountPage() {
       <Panel className="space-y-3 p-5">
         <h2 className="text-lg font-semibold text-foreground">Install app</h2>
         <p className="text-sm text-muted">
-          Add SalvageLens to your home screen for a standalone window and faster
-          relaunch.
+          Add SalvageLens to your home screen for a standalone window. When you
+          are signed in, relaunch opens Catalog; signed-out opens the landing
+          page.
         </p>
         <InstallAppButton />
       </Panel>

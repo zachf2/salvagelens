@@ -98,7 +98,7 @@ Meet, exchange the PIN / complete handoff in-app → claim archives. For lockout
 Visit **Impact** to see community totals and how your salvage activity stacks up.
 
 ### 9. Install & stay notified
-On **Account**, use **Install app** (supported browsers) and enable **Web Push** so scan/claim/chat/handoff and match alerts reach you when the tab isn’t open. In-app toasts cover the same events while the tab is visible (no duplicate push).
+On **Account**, use **Install app** (supported browsers) and enable **Web Push** so scan/claim/chat/handoff and match alerts reach you when the tab isn’t open. Installed PWA relaunch opens **Catalog** when signed in (landing when signed out). In-app toasts cover the same events while the tab is visible (no duplicate push).
 
 ---
 
